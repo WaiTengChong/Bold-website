@@ -21,29 +21,59 @@ function formComplete(people: string, phone: string, date: string, time: string)
   return Number.isFinite(count) && count >= 1 && /^\d{6,15}$/.test(digits) && date.length > 0 && time.length > 0;
 }
 
+function bindLandingVideoAutoplay(el: HTMLVideoElement): () => void {
+  el.muted = true;
+  el.defaultMuted = true;
+  el.setAttribute("muted", "");
+  el.setAttribute("playsinline", "");
+  el.setAttribute("webkit-playsinline", "true");
+
+  let disposed = false;
+  const tryPlay = () => {
+    if (disposed) return;
+    // play() can set paused=false before data is ready; keep retrying until frames advance.
+    if (!el.paused && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && el.currentTime > 0) return;
+    void el.play().catch(() => undefined);
+  };
+
+  const events = ["loadedmetadata", "loadeddata", "canplay", "canplaythrough"] as const;
+  for (const name of events) el.addEventListener(name, tryPlay);
+
+  tryPlay();
+  const retryTimers = [0, 50, 150, 400, 900, 1800].map((ms) =>
+    window.setTimeout(tryPlay, ms),
+  );
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") tryPlay();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+
+  return () => {
+    disposed = true;
+    for (const name of events) el.removeEventListener(name, tryPlay);
+    for (const id of retryTimers) window.clearTimeout(id);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
 function LandingBackgroundVideo() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    el.setAttribute("webkit-playsinline", "true");
-    el.setAttribute("playsinline", "true");
-    const play = () => {
-      void el.play().catch(() => undefined);
-    };
-    play();
-    el.addEventListener("canplay", play);
-    return () => el.removeEventListener("canplay", play);
+    return bindLandingVideoAutoplay(el);
   }, []);
 
   return (
     <video
       ref={videoRef}
+      src={VIDEOS.socialGamesLanding}
       autoPlay
       loop
       muted
       playsInline
+      preload="auto"
       disablePictureInPicture
       disableRemotePlayback
       controlsList="nodownload nofullscreen noremoteplayback"
@@ -51,9 +81,7 @@ function LandingBackgroundVideo() {
       className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
       aria-hidden
       onContextMenu={(e) => e.preventDefault()}
-    >
-      <source src={VIDEOS.socialGamesLanding} type="video/mp4" />
-    </video>
+    />
   );
 }
 
@@ -89,19 +117,13 @@ export default function SocialGamesFlow() {
           aria-hidden
         />
         <div className="relative z-10 flex flex-col items-center">
-          <p
-            className="mb-stack-md font-display text-[3rem] uppercase tracking-wide text-primary drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:text-[4rem]"
-            aria-label="BOLD Pickleball"
-          >
-            BOLD
-          </p>
-          <p className="mb-stack-lg font-sans text-body-lg font-light tracking-wide text-inverse-on-surface drop-shadow-sm">
+          <p className="mb-stack-lg font-sans text-headline-lg font-bold tracking-wide text-inverse-on-surface drop-shadow-md">
             coming soon
           </p>
           <button
             type="button"
             onClick={() => setView("form")}
-            className="sg-landing-cta inline-flex max-w-[min(100%,22rem)] shrink-0 items-center justify-center bg-primary px-8 py-4 text-center font-sans text-lg font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:px-12 md:py-5 md:text-xl"
+            className="sg-landing-cta inline-flex max-w-[min(100%,22rem)] shrink-0 items-center justify-center bg-primary px-8 py-4 text-center font-sans text-xl font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:px-12 md:py-5 md:text-2xl"
           >
             book social games
           </button>
