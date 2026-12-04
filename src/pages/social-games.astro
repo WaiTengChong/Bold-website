@@ -1,14 +1,13 @@
 ---
-import BaseLayout from "@/layouts/BaseLayout.astro";
+import SocialGamesLayout from "@/layouts/SocialGamesLayout.astro";
 import SocialGamesFlow from "@/components/react-islands/SocialGamesFlow";
 ---
 
-<BaseLayout
-  formFocus
+<SocialGamesLayout
   title="BOLD PICKLEBALL | Social Games"
   description="BOLD Pickleball — Book social games. Demo reservation and payment flow."
 >
-  <main class="overflow-x-hidden">
+  <main class="min-h-dvh overflow-x-hidden">
     <SocialGamesFlow client:load />
   </main>
-</BaseLayout>
+</SocialGamesLayout>
