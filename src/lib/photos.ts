@@ -7,6 +7,10 @@ export const PHOTOS = {
   facilityCollage: withBase("/photos/facility-collage.webp"),
 } as const;
 
+export const VIDEOS = {
+  socialGamesLanding: withBase("/videos/social-games-landing.mp4"),
+} as const;
+
 export type GalleryImage = {
   src: string;
   alt: string;
