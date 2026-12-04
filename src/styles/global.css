@@ -177,6 +177,11 @@
     background-color: var(--color-primary);
     color: var(--color-on-primary);
   }
+
+  /* Theme sets --radius-full: 0; this CTA is an approved circle (Social Games landing). */
+  .sg-landing-cta {
+    border-radius: 50%;
+  }
 }
 
 /* Marquee — CSS-only, no JS */

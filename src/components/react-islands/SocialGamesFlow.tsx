@@ -102,7 +102,7 @@ export default function SocialGamesFlow() {
           <button
             type="button"
             onClick={() => setView("form")}
-            className="grid h-[10.75rem] w-[10.75rem] max-w-[78vw] max-h-[78vw] shrink-0 place-items-center rounded-full bg-primary px-3 text-center font-sans text-[0.6875rem] font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:h-[12rem] md:w-[12rem] md:text-label-sm"
+            className="sg-landing-cta grid h-[10.75rem] w-[10.75rem] max-w-[78vw] max-h-[78vw] shrink-0 place-items-center bg-primary px-3 text-center font-sans text-[0.6875rem] font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:h-[12rem] md:w-[12rem] md:text-label-sm"
           >
             book social games
           </button>
