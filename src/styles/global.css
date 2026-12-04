@@ -177,6 +177,11 @@
     background-color: var(--color-primary);
     color: var(--color-on-primary);
   }
+
+  /* Theme sets --radius-full: 0; explicit radius for Social Games landing CTA pill. */
+  .sg-landing-cta {
+    border-radius: 2rem;
+  }
 }
 
 /* Marquee — CSS-only, no JS */

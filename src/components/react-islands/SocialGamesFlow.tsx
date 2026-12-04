@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { Check, MapPin } from "lucide-react";
 import { PHOTOS, VIDEOS } from "@/lib/photos";
@@ -19,6 +19,42 @@ function formComplete(people: string, phone: string, date: string, time: string)
   const count = Number.parseInt(people, 10);
   const digits = stripPhone(phone);
   return Number.isFinite(count) && count >= 1 && /^\d{6,15}$/.test(digits) && date.length > 0 && time.length > 0;
+}
+
+function LandingBackgroundVideo() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.setAttribute("webkit-playsinline", "true");
+    el.setAttribute("playsinline", "true");
+    const play = () => {
+      void el.play().catch(() => undefined);
+    };
+    play();
+    el.addEventListener("canplay", play);
+    return () => el.removeEventListener("canplay", play);
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      loop
+      muted
+      playsInline
+      disablePictureInPicture
+      disableRemotePlayback
+      controlsList="nodownload nofullscreen noremoteplayback"
+      tabIndex={-1}
+      className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
+      aria-hidden
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <source src={VIDEOS.socialGamesLanding} type="video/mp4" />
+    </video>
+  );
 }
 
 export default function SocialGamesFlow() {
@@ -44,38 +80,28 @@ export default function SocialGamesFlow() {
   if (view === "landing") {
     return (
       <section
-        className="relative left-1/2 flex min-h-[calc(100dvh-4.5rem)] w-screen max-w-[100vw] -translate-x-1/2 flex-col items-center justify-center overflow-hidden px-margin-mobile py-stack-lg text-center"
+        className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden px-margin-mobile py-stack-lg text-center"
         aria-label="Social games"
       >
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 h-full w-full object-cover"
-          aria-hidden
-        >
-          <source src={VIDEOS.socialGamesLanding} type="video/mp4" />
-        </video>
+        <LandingBackgroundVideo />
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-on-surface/60 via-on-surface/45 to-on-surface/70"
           aria-hidden
         />
         <div className="relative z-10 flex flex-col items-center">
-          <img
-            src={PHOTOS.brandLogo}
-            alt="BOLD Pickleball"
-            className="mb-stack-md h-auto w-40 max-w-[60vw] drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:w-52"
-            width={208}
-            height={208}
-          />
+          <p
+            className="mb-stack-md font-display text-[3rem] uppercase tracking-wide text-primary drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:text-[4rem]"
+            aria-label="BOLD Pickleball"
+          >
+            BOLD
+          </p>
           <p className="mb-stack-lg font-sans text-body-lg font-light tracking-wide text-inverse-on-surface drop-shadow-sm">
             coming soon
           </p>
           <button
             type="button"
             onClick={() => setView("form")}
-            className="flex size-36 max-w-[70vw] items-center justify-center rounded-full bg-primary px-5 py-4 text-center font-sans text-label-md font-medium uppercase leading-snug tracking-widest text-on-primary shadow-lg transition-opacity hover:opacity-90 md:size-40"
+            className="sg-landing-cta inline-flex max-w-[min(100%,22rem)] shrink-0 items-center justify-center bg-primary px-8 py-4 text-center font-sans text-lg font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:px-12 md:py-5 md:text-xl"
           >
             book social games
           </button>
