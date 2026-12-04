@@ -89,20 +89,19 @@ export default function SocialGamesFlow() {
           aria-hidden
         />
         <div className="relative z-10 flex flex-col items-center">
-          <img
-            src={PHOTOS.brandLogo}
-            alt="BOLD Pickleball"
-            className="mb-stack-md h-auto w-56 max-w-[78vw] drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:w-80"
-            width={320}
-            height={320}
-          />
+          <p
+            className="mb-stack-md font-display text-[3rem] uppercase tracking-wide text-primary drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:text-[4rem]"
+            aria-label="BOLD Pickleball"
+          >
+            BOLD
+          </p>
           <p className="mb-stack-lg font-sans text-body-lg font-light tracking-wide text-inverse-on-surface drop-shadow-sm">
             coming soon
           </p>
           <button
             type="button"
             onClick={() => setView("form")}
-            className="sg-landing-cta grid h-[10.75rem] w-[10.75rem] max-w-[78vw] max-h-[78vw] shrink-0 place-items-center bg-primary px-3 text-center font-sans text-[0.6875rem] font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:h-[12rem] md:w-[12rem] md:text-label-sm"
+            className="sg-landing-cta inline-flex max-w-[min(100%,22rem)] shrink-0 items-center justify-center bg-primary px-8 py-4 text-center font-sans text-lg font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:px-12 md:py-5 md:text-xl"
           >
             book social games
           </button>

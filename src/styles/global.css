@@ -178,9 +178,9 @@
     color: var(--color-on-primary);
   }
 
-  /* Theme sets --radius-full: 0; this CTA is an approved circle (Social Games landing). */
+  /* Theme sets --radius-full: 0; explicit radius for Social Games landing CTA pill. */
   .sg-landing-cta {
-    border-radius: 50%;
+    border-radius: 2rem;
   }
 }
 
