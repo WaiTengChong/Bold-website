@@ -1,0 +1,304 @@
+import { useMemo, useState, type ReactNode } from "react";
+import type { MessageKey } from "@/lib/i18n";
+import { Check, MapPin } from "lucide-react";
+import { PHOTOS, VIDEOS } from "@/lib/photos";
+import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
+import { useLocale } from "@/lib/use-locale";
+
+type View = "landing" | "form" | "payment" | "success";
+
+const PLACEHOLDER_VENUE_KEY = "socialGames.placeholder.venue" as const;
+const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
+const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
+
+function stripPhone(value: string): string {
+  return value.replace(/\s/g, "");
+}
+
+function formComplete(people: string, phone: string, date: string, time: string): boolean {
+  const count = Number.parseInt(people, 10);
+  const digits = stripPhone(phone);
+  return Number.isFinite(count) && count >= 1 && /^\d{6,15}$/.test(digits) && date.length > 0 && time.length > 0;
+}
+
+export default function SocialGamesFlow() {
+  const { t, locale } = useLocale();
+  const [view, setView] = useState<View>("landing");
+  const [people, setPeople] = useState("1");
+  const [phone, setPhone] = useState("");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+
+  const headcount = Number.parseInt(people, 10);
+  const safeHeadcount = Number.isFinite(headcount) && headcount >= 1 ? headcount : 0;
+  const amountMop = socialGamesAmountMop(safeHeadcount);
+
+  const canConfirm = useMemo(() => formComplete(people, phone, date, time), [people, phone, date, time]);
+
+  const amountLabel =
+    locale === "zh" ? t("socialGames.payment.amountZh", { amount: amountMop }) : t("socialGames.payment.amountEn", { amount: amountMop });
+
+  const inputClass =
+    "w-full min-w-0 border border-outline-variant/60 bg-surface px-4 py-3 font-sans text-body-md outline-none focus:border-primary";
+
+  if (view === "landing") {
+    return (
+      <section
+        className="relative left-1/2 flex min-h-[calc(100dvh-4.5rem)] w-screen max-w-[100vw] -translate-x-1/2 flex-col items-center justify-center overflow-hidden px-margin-mobile py-stack-lg text-center"
+        aria-label="Social games"
+      >
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute inset-0 h-full w-full object-cover"
+          aria-hidden
+        >
+          <source src={VIDEOS.socialGamesLanding} type="video/mp4" />
+        </video>
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-on-surface/60 via-on-surface/45 to-on-surface/70"
+          aria-hidden
+        />
+        <div className="relative z-10 flex flex-col items-center">
+          <img
+            src={PHOTOS.brandLogo}
+            alt="BOLD Pickleball"
+            className="mb-stack-md h-auto w-40 max-w-[60vw] drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:w-52"
+            width={208}
+            height={208}
+          />
+          <p className="mb-stack-lg font-sans text-body-lg font-light tracking-wide text-inverse-on-surface drop-shadow-sm">
+            coming soon
+          </p>
+          <button
+            type="button"
+            onClick={() => setView("form")}
+            className="flex size-36 max-w-[70vw] items-center justify-center rounded-full bg-primary px-5 py-4 text-center font-sans text-label-md font-medium uppercase leading-snug tracking-widest text-on-primary shadow-lg transition-opacity hover:opacity-90 md:size-40"
+          >
+            book social games
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (view === "success") {
+    return (
+      <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+        <SuccessPanel
+          headcount={safeHeadcount}
+          amountLabel={amountLabel}
+          date={date}
+          time={time}
+          t={t}
+          onDone={() => {
+            setPeople("1");
+            setPhone("");
+            setDate("");
+            setTime("");
+            setView("landing");
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (view === "payment") {
+    return (
+      <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+        <header className="bold-page-header">
+          <h1>{t("socialGames.payment.title")}</h1>
+          <p>{t("socialGames.payment.subtitle")}</p>
+          <p className="bold-demo-badge" role="status">
+            {t("socialGames.payment.demoBadge")}
+          </p>
+        </header>
+
+        <div className="space-y-4 border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
+          <dl className="space-y-3 font-sans text-body-md">
+            <Row label={t("socialGames.field.people")} value={String(safeHeadcount)} />
+            <Row label={t("socialGames.payment.rate")} value={t("socialGames.payment.rateValue")} />
+            <Row label={t("socialGames.payment.total")} value={amountLabel} emphasize />
+          </dl>
+          <p className="font-sans text-body-md text-on-surface-variant">{t("socialGames.payment.noCharge")}</p>
+          <button
+            type="button"
+            onClick={() => setView("success")}
+            className="mt-stack-md w-full min-w-0 bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary transition-opacity hover:opacity-90"
+          >
+            {t("socialGames.payment.complete")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+      <header className="bold-page-header">
+        <h1>{t("socialGames.form.title")}</h1>
+        <p>{t("socialGames.form.subtitle")}</p>
+      </header>
+
+      <div className="border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
+        <div className="overflow-hidden border border-outline-variant/40">
+          <img
+            src={PHOTOS.facilityInterior}
+            alt={t("socialGames.imageAlt")}
+            className="aspect-[16/10] w-full object-cover"
+            loading="lazy"
+          />
+        </div>
+
+        <div className="mt-4 space-y-2 font-sans text-body-md text-on-surface">
+          <p className="flex items-start gap-2">
+            <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <span>
+              <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+                {t("socialGames.placeholder.venueLabel")}
+              </span>
+              {t(PLACEHOLDER_VENUE_KEY)}
+            </span>
+          </p>
+          <p>
+            <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+              {t("socialGames.placeholder.locationLabel")}
+            </span>
+            {t(PLACEHOLDER_LOCATION_KEY)}
+          </p>
+          <p>
+            <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+              {t("socialGames.placeholder.slotLabel")}
+            </span>
+            {t(PLACEHOLDER_SLOT_KEY)}
+          </p>
+        </div>
+
+        <form
+          className="mt-stack-md space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canConfirm) setView("payment");
+          }}
+        >
+          <Field label={t("socialGames.field.people")} htmlFor="sg-people">
+            <input
+              id="sg-people"
+              type="number"
+              min={1}
+              max={99}
+              inputMode="numeric"
+              value={people}
+              onChange={(e) => setPeople(e.target.value)}
+              className={inputClass}
+              required
+            />
+          </Field>
+          <Field label={t("socialGames.field.phone")} htmlFor="sg-phone">
+            <input
+              id="sg-phone"
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t("socialGames.field.phonePlaceholder")}
+              className={inputClass}
+              required
+            />
+          </Field>
+          <Field label={t("socialGames.field.date")} htmlFor="sg-date">
+            <input
+              id="sg-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={inputClass}
+              required
+            />
+          </Field>
+          <Field label={t("socialGames.field.time")} htmlFor="sg-time">
+            <input
+              id="sg-time"
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className={inputClass}
+              required
+            />
+          </Field>
+
+          <p className="font-sans text-body-md text-on-surface-variant">
+            {t("socialGames.form.ratePreview", { rate: SOCIAL_GAMES_RATE_MOP })}
+          </p>
+
+          <button
+            type="submit"
+            disabled={!canConfirm}
+            className="w-full min-w-0 bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {t("socialGames.form.confirm")}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-2 block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-outline-variant/30 pb-3">
+      <dt className="text-on-surface-variant">{label}</dt>
+      <dd className={emphasize ? "font-display text-headline-sm uppercase text-primary" : "font-medium text-on-surface"}>{value}</dd>
+    </div>
+  );
+}
+
+function SuccessPanel({
+  t,
+  headcount,
+  amountLabel,
+  date,
+  time,
+  onDone,
+}: {
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  headcount: number;
+  amountLabel: string;
+  date: string;
+  time: string;
+  onDone: () => void;
+}) {
+  return (
+    <div className="border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile text-center md:p-8">
+      <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-primary-container text-primary">
+        <Check className="size-7" aria-hidden />
+      </div>
+      <h2 className="font-display text-headline-lg uppercase text-primary">{t("socialGames.success.title")}</h2>
+      <p className="mt-3 font-sans text-body-md text-on-surface-variant">{t("socialGames.success.message")}</p>
+      <dl className="mx-auto mt-stack-md max-w-md space-y-2 text-left font-sans text-body-md">
+        <Row label={t("socialGames.field.people")} value={String(headcount)} />
+        <Row label={t("socialGames.field.date")} value={date} />
+        <Row label={t("socialGames.field.time")} value={time} />
+        <Row label={t("socialGames.payment.total")} value={amountLabel} emphasize />
+      </dl>
+      <button
+        type="button"
+        onClick={onDone}
+        className="mt-stack-lg w-full min-w-0 bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary transition-opacity hover:opacity-90 md:w-auto md:px-10"
+      >
+        {t("socialGames.success.done")}
+      </button>
+    </div>
+  );
+}
