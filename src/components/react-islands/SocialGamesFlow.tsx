@@ -155,7 +155,7 @@ function LandingView({ onBook }: { onBook: () => void }) {
         </span>
       </button>
       <div className="relative z-10 flex w-full max-w-full flex-col items-center">
-        <h1 className="sg-font-heading mb-5 w-full max-w-full text-[48px] leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
+        <h1 className="sg-font-heading mb-5 w-full max-w-full text-[64px] leading-none tracking-tight text-white md:mb-7 md:text-[96px]">
           COMING SOON
         </h1>
         <button
