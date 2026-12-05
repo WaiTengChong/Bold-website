@@ -62,6 +62,42 @@ function applyVideoMuted(el: HTMLVideoElement, muted: boolean): void {
   else el.removeAttribute("muted");
 }
 
+/** Progressive MP4 when native HLS never paints (iOS); one file only — never both on initial load. */
+function landingMp4ForQuality(forceQuality: LandingForceQuality): string {
+  return forceQuality === "720" ? VIDEOS.socialGamesLanding720 : VIDEOS.socialGamesLanding;
+}
+
+function bindVideoFramePainted(el: HTMLVideoElement, onPainted: () => void): () => void {
+  let disposed = false;
+  let painted = false;
+
+  const finish = () => {
+    if (disposed || painted) return;
+    painted = true;
+    onPainted();
+  };
+
+  const check = () => {
+    if (disposed || painted) return;
+    if (el.videoWidth <= 0 || el.videoHeight <= 0) return;
+    if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    if (typeof el.requestVideoFrameCallback === "function") {
+      el.requestVideoFrameCallback(() => finish());
+    } else if (el.currentTime > 0 || el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+      finish();
+    }
+  };
+
+  const events = ["loadeddata", "canplay", "playing", "timeupdate", "resize", "seeked"] as const;
+  for (const name of events) el.addEventListener(name, check);
+  check();
+
+  return () => {
+    disposed = true;
+    for (const name of events) el.removeEventListener(name, check);
+  };
+}
+
 function bindLandingVideoAutoplay(el: HTMLVideoElement, muted: boolean): () => void {
   applyVideoMuted(el, muted);
   el.setAttribute("playsinline", "");
@@ -107,7 +143,17 @@ function LandingBackgroundVideo({
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const mutedRef = useRef(muted);
+  const [framePainted, setFramePainted] = useState(false);
+  const framePaintedRef = useRef(false);
+  framePaintedRef.current = framePainted;
   mutedRef.current = muted;
+
+  useEffect(() => {
+    setFramePainted(false);
+    const el = videoRef.current;
+    if (!el) return;
+    return bindVideoFramePainted(el, () => setFramePainted(true));
+  }, [forceQuality]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -159,6 +205,35 @@ function LandingBackgroundVideo({
 
   useEffect(() => {
     const el = videoRef.current;
+    if (!el || Hls.isSupported() || !nativeHlsSupported(el)) return;
+
+    const mp4Url = landingMp4ForQuality(forceQuality);
+    let cancelled = false;
+
+    const timer = window.setTimeout(() => {
+      if (cancelled || framePaintedRef.current) return;
+      if (el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      if (el.currentSrc.includes(mp4Url)) return;
+
+      setFramePainted(false);
+      const resumeAt = el.currentTime;
+      el.src = mp4Url;
+      const onMeta = () => {
+        if (resumeAt > 0 && Number.isFinite(resumeAt)) el.currentTime = resumeAt;
+        el.removeEventListener("loadedmetadata", onMeta);
+        void el.play().catch(() => undefined);
+      };
+      el.addEventListener("loadedmetadata", onMeta);
+    }, 4000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [forceQuality]);
+
+  useEffect(() => {
+    const el = videoRef.current;
     if (!el) return;
     const hls = hlsRef.current;
     const resumeAt = el.currentTime;
@@ -183,6 +258,7 @@ function LandingBackgroundVideo({
         : LANDING_HLS_BY_QUALITY[forceQuality].playlist;
     const applyNativeSrc = () => {
       if (el.currentSrc.includes(url)) return;
+      setFramePainted(false);
       el.src = url;
       const onMeta = () => {
         if (resumeAt > 0 && Number.isFinite(resumeAt)) el.currentTime = resumeAt;
@@ -201,23 +277,33 @@ function LandingBackgroundVideo({
     if (!muted) void el.play().catch(() => undefined);
   }, [muted]);
 
+  const revealVideo = framePainted;
+
   return (
-    <video
-      ref={videoRef}
-      poster={VIDEOS.socialGamesLandingPoster}
-      autoPlay
-      loop
-      muted={muted}
-      playsInline
-      preload="metadata"
-      disablePictureInPicture
-      disableRemotePlayback
-      controlsList="nodownload nofullscreen noremoteplayback"
-      tabIndex={-1}
-      className="sg-landing-video pointer-events-none absolute inset-0 h-full w-full select-none"
-      aria-hidden
-      onContextMenu={(e) => e.preventDefault()}
-    />
+    <div className="pointer-events-none absolute inset-0 h-full w-full select-none" aria-hidden>
+      <img
+        src={VIDEOS.socialGamesLandingPoster}
+        alt=""
+        decoding="async"
+        fetchPriority="high"
+        className={`sg-landing-video absolute inset-0 h-full w-full transition-opacity duration-200 ${revealVideo ? "opacity-0" : "opacity-100"}`}
+      />
+      <video
+        ref={videoRef}
+        poster={VIDEOS.socialGamesLandingPoster}
+        autoPlay
+        loop
+        muted={muted}
+        playsInline
+        preload="metadata"
+        disablePictureInPicture
+        disableRemotePlayback
+        controlsList="nodownload nofullscreen noremoteplayback"
+        tabIndex={-1}
+        className={`sg-landing-video absolute inset-0 h-full w-full transition-opacity duration-200 ${revealVideo ? "opacity-100" : "opacity-0"}`}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+    </div>
   );
 }
 
@@ -229,12 +315,13 @@ function cycleForceQuality(current: LandingForceQuality): LandingForceQuality {
 
 function LandingView({ onBook }: { onBook: () => void }) {
   const [forceQuality, setForceQuality] = useState<LandingForceQuality>(null);
-  const [playbackQuality, setPlaybackQuality] = useState<LandingVideoQuality>("720");
+  const [playbackQuality, setPlaybackQuality] = useState<LandingVideoQuality | null>(null);
   const [soundMuted, setSoundMuted] = useState(true);
 
+  const playingLabel = playbackQuality ? LANDING_HLS_BY_QUALITY[playbackQuality].label : "…";
   const chipPrimary =
     forceQuality === null
-      ? `Auto (HLS ABR) · playing ${LANDING_HLS_BY_QUALITY[playbackQuality].label}`
+      ? `Auto (HLS ABR) · playing ${playingLabel}`
       : `Forced ${LANDING_HLS_BY_QUALITY[forceQuality].label}`;
   const chipSecondary =
     forceQuality === null
