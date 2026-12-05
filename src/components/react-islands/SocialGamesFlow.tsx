@@ -1,3 +1,4 @@
+import Hls from "hls.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { Check, MapPin, Volume2, VolumeX } from "lucide-react";
@@ -12,11 +13,23 @@ const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
 const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
 
 type LandingVideoQuality = "1080" | "720";
+/** null = HLS adaptive bitrate (ABR); otherwise lock to that variant playlist. */
+type LandingForceQuality = LandingVideoQuality | null;
 
-const LANDING_VIDEO_BY_QUALITY: Record<LandingVideoQuality, { src: string; label: string; size: string }> = {
-  "1080": { src: VIDEOS.socialGamesLanding, label: "1080p", size: "7.4 MB" },
-  "720": { src: VIDEOS.socialGamesLanding720, label: "720p", size: "2.0 MB" },
+const LANDING_HLS_BY_QUALITY: Record<LandingVideoQuality, { playlist: string; label: string }> = {
+  "1080": { playlist: VIDEOS.socialGamesLandingHls1080, label: "1080p" },
+  "720": { playlist: VIDEOS.socialGamesLandingHls720, label: "720p" },
 };
+
+const SG_HLS_LEVEL: Record<LandingVideoQuality, number> = { "1080": 0, "720": 1 };
+
+function sgVideoHeightToQuality(height: number): LandingVideoQuality {
+  return height >= 1000 ? "1080" : "720";
+}
+
+function nativeHlsSupported(video: HTMLVideoElement): boolean {
+  return video.canPlayType("application/vnd.apple.mpegurl") !== "" || video.canPlayType("application/x-mpegURL") !== "";
+}
 
 /** Form: full width + padding on mobile; ~50% centered on md+. */
 const SG_FORM_SHELL =
@@ -82,17 +95,104 @@ function bindLandingVideoAutoplay(el: HTMLVideoElement, muted: boolean): () => v
   };
 }
 
-function LandingBackgroundVideo({ src, muted }: { src: string; muted: boolean }) {
+function LandingBackgroundVideo({
+  forceQuality,
+  muted,
+  onPlaybackQuality,
+}: {
+  forceQuality: LandingForceQuality;
+  muted: boolean;
+  onPlaybackQuality: (q: LandingVideoQuality) => void;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsRef = useRef<Hls | null>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    el.load();
-    return bindLandingVideoAutoplay(el, mutedRef.current);
-  }, [src]);
+    const cleanupAutoplay = bindLandingVideoAutoplay(el, mutedRef.current);
+
+    const syncQualityFromVideo = () => {
+      const h = el.videoHeight;
+      if (h > 0) onPlaybackQuality(sgVideoHeightToQuality(h));
+    };
+    if (Hls.isSupported()) {
+      const hls = new Hls({
+        startLevel: -1,
+        capLevelToPlayerSize: true,
+        maxMaxBufferLength: 30,
+      });
+      hlsRef.current = hls;
+      hls.loadSource(VIDEOS.socialGamesLandingHlsMaster);
+      hls.attachMedia(el);
+      hls.on(Hls.Events.LEVEL_SWITCHED, (_, data) => {
+        const h = hls.levels[data.level]?.height;
+        if (h) onPlaybackQuality(sgVideoHeightToQuality(h));
+      });
+      hls.on(Hls.Events.MANIFEST_PARSED, syncQualityFromVideo);
+
+      return () => {
+        hls.destroy();
+        hlsRef.current = null;
+        cleanupAutoplay();
+      };
+    }
+
+    if (nativeHlsSupported(el)) {
+      el.src = VIDEOS.socialGamesLandingHlsMaster;
+      el.addEventListener("resize", syncQualityFromVideo);
+      el.addEventListener("loadedmetadata", syncQualityFromVideo);
+      return () => {
+        el.removeEventListener("resize", syncQualityFromVideo);
+        el.removeEventListener("loadedmetadata", syncQualityFromVideo);
+        el.removeAttribute("src");
+        el.load();
+        cleanupAutoplay();
+      };
+    }
+
+    el.src = VIDEOS.socialGamesLanding;
+    return cleanupAutoplay;
+  }, [onPlaybackQuality]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    const hls = hlsRef.current;
+    const resumeAt = el.currentTime;
+
+    if (hls) {
+      if (forceQuality === null) {
+        hls.currentLevel = -1;
+        hls.nextLevel = -1;
+      } else {
+        const level = SG_HLS_LEVEL[forceQuality];
+        hls.loadLevel = level;
+        hls.nextLevel = level;
+      }
+      return;
+    }
+
+    if (!nativeHlsSupported(el)) return;
+
+    const url =
+      forceQuality === null
+        ? VIDEOS.socialGamesLandingHlsMaster
+        : LANDING_HLS_BY_QUALITY[forceQuality].playlist;
+    const applyNativeSrc = () => {
+      if (el.currentSrc.includes(url)) return;
+      el.src = url;
+      const onMeta = () => {
+        if (resumeAt > 0 && Number.isFinite(resumeAt)) el.currentTime = resumeAt;
+        el.removeEventListener("loadedmetadata", onMeta);
+        void el.play().catch(() => undefined);
+      };
+      el.addEventListener("loadedmetadata", onMeta);
+    };
+    applyNativeSrc();
+  }, [forceQuality]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -104,12 +204,12 @@ function LandingBackgroundVideo({ src, muted }: { src: string; muted: boolean })
   return (
     <video
       ref={videoRef}
-      src={src}
+      poster={VIDEOS.socialGamesLandingPoster}
       autoPlay
       loop
       muted={muted}
       playsInline
-      preload="auto"
+      preload="metadata"
       disablePictureInPicture
       disableRemotePlayback
       controlsList="nodownload nofullscreen noremoteplayback"
@@ -121,18 +221,38 @@ function LandingBackgroundVideo({ src, muted }: { src: string; muted: boolean })
   );
 }
 
+function cycleForceQuality(current: LandingForceQuality): LandingForceQuality {
+  if (current === null) return "1080";
+  if (current === "1080") return "720";
+  return null;
+}
+
 function LandingView({ onBook }: { onBook: () => void }) {
-  const [quality, setQuality] = useState<LandingVideoQuality>("1080");
+  const [forceQuality, setForceQuality] = useState<LandingForceQuality>(null);
+  const [playbackQuality, setPlaybackQuality] = useState<LandingVideoQuality>("720");
   const [soundMuted, setSoundMuted] = useState(true);
-  const current = LANDING_VIDEO_BY_QUALITY[quality];
-  const alternate = LANDING_VIDEO_BY_QUALITY[quality === "1080" ? "720" : "1080"];
+
+  const chipPrimary =
+    forceQuality === null
+      ? `Auto (HLS ABR) · playing ${LANDING_HLS_BY_QUALITY[playbackQuality].label}`
+      : `Forced ${LANDING_HLS_BY_QUALITY[forceQuality].label}`;
+  const chipSecondary =
+    forceQuality === null
+      ? `Tap to lock ${LANDING_HLS_BY_QUALITY["1080"].label}`
+      : forceQuality === "1080"
+        ? `Tap for forced ${LANDING_HLS_BY_QUALITY["720"].label}, then auto`
+        : `Tap for auto (ABR)`;
 
   return (
     <section
       className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
       aria-label="Social games"
     >
-      <LandingBackgroundVideo src={current.src} muted={soundMuted} />
+      <LandingBackgroundVideo
+        forceQuality={forceQuality}
+        muted={soundMuted}
+        onPlaybackQuality={setPlaybackQuality}
+      />
       <button
         type="button"
         onClick={() => setSoundMuted((m) => !m)}
@@ -144,14 +264,13 @@ function LandingView({ onBook }: { onBook: () => void }) {
       </button>
       <button
         type="button"
-        onClick={() => setQuality((q) => (q === "1080" ? "720" : "1080"))}
+        onClick={() => setForceQuality((q) => cycleForceQuality(q))}
         className="sg-font-body absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] font-light leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
-        aria-label={`Background video test: playing ${current.label} (${current.size}). Switch to ${alternate.label} (${alternate.size}).`}
+        aria-label={`Background video test: ${chipPrimary}. ${chipSecondary}`}
       >
-        <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video</span>
+        <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video (HLS)</span>
         <span className="mt-0.5 block">
-          Playing <span className="font-semibold">{current.label}</span> ({current.size}) — tap for{" "}
-          <span className="font-semibold">{alternate.label}</span> ({alternate.size})
+          <span className="font-semibold">{chipPrimary}</span> — {chipSecondary}
         </span>
       </button>
       <div className="relative z-10 flex w-full max-w-full flex-col items-center">
