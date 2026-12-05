@@ -11,6 +11,13 @@ const PLACEHOLDER_VENUE_KEY = "socialGames.placeholder.venue" as const;
 const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
 const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
 
+type LandingVideoQuality = "1080" | "720";
+
+const LANDING_VIDEO_BY_QUALITY: Record<LandingVideoQuality, { src: string; label: string; size: string }> = {
+  "1080": { src: VIDEOS.socialGamesLanding, label: "1080p", size: "7.2 MB" },
+  "720": { src: VIDEOS.socialGamesLanding720, label: "720p", size: "1.8 MB" },
+};
+
 /** Form: full width + padding on mobile; ~50% centered on md+. */
 const SG_FORM_SHELL =
   "mx-auto flex w-full min-w-0 flex-col px-margin-mobile pb-stack-xl pt-stack-md md:min-h-dvh md:w-1/2 md:max-w-[50vw] md:justify-center md:px-margin-desktop md:py-stack-lg";
@@ -64,19 +71,20 @@ function bindLandingVideoAutoplay(el: HTMLVideoElement): () => void {
   };
 }
 
-function LandingBackgroundVideo() {
+function LandingBackgroundVideo({ src }: { src: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
+    el.load();
     return bindLandingVideoAutoplay(el);
-  }, []);
+  }, [src]);
 
   return (
     <video
       ref={videoRef}
-      src={VIDEOS.socialGamesLanding}
+      src={src}
       autoPlay
       loop
       muted
@@ -90,6 +98,45 @@ function LandingBackgroundVideo() {
       aria-hidden
       onContextMenu={(e) => e.preventDefault()}
     />
+  );
+}
+
+function LandingView({ onBook }: { onBook: () => void }) {
+  const [quality, setQuality] = useState<LandingVideoQuality>("1080");
+  const current = LANDING_VIDEO_BY_QUALITY[quality];
+  const alternate = LANDING_VIDEO_BY_QUALITY[quality === "1080" ? "720" : "1080"];
+
+  return (
+    <section
+      className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
+      aria-label="Social games"
+    >
+      <LandingBackgroundVideo src={current.src} />
+      <button
+        type="button"
+        onClick={() => setQuality((q) => (q === "1080" ? "720" : "1080"))}
+        className="absolute left-3 right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 mx-auto max-w-[min(100%,22rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-auto md:right-4 md:top-4 md:max-w-[20rem] md:text-xs"
+        aria-label={`Background video test: playing ${current.label} (${current.size}). Switch to ${alternate.label} (${alternate.size}).`}
+      >
+        <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video</span>
+        <span className="mt-0.5 block">
+          Playing <span className="font-semibold">{current.label}</span> ({current.size}) — tap for{" "}
+          <span className="font-semibold">{alternate.label}</span> ({alternate.size})
+        </span>
+      </button>
+      <div className="relative z-10 flex w-full max-w-full flex-col items-center">
+        <h1 className="mb-5 w-full max-w-full font-sans text-[48px] font-bold leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
+          COMING SOON
+        </h1>
+        <button
+          type="button"
+          onClick={onBook}
+          className="sg-landing-cta inline-flex max-w-full shrink-0 items-center justify-center bg-primary px-8 py-3.5 text-center font-sans text-[26px] font-semibold leading-none text-on-primary whitespace-nowrap transition-opacity hover:opacity-90 md:px-14 md:py-4 md:text-[32px]"
+        >
+          Book Social Games
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -115,24 +162,7 @@ export default function SocialGamesFlow() {
 
   if (view === "landing") {
     return (
-      <section
-        className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
-        aria-label="Social games"
-      >
-        <LandingBackgroundVideo />
-        <div className="relative z-10 flex w-full max-w-full flex-col items-center">
-          <h1 className="mb-5 w-full max-w-full font-sans text-[48px] font-bold leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
-            COMING SOON
-          </h1>
-          <button
-            type="button"
-            onClick={() => setView("form")}
-            className="sg-landing-cta inline-flex max-w-full shrink-0 items-center justify-center bg-primary px-8 py-3.5 text-center font-sans text-[26px] font-semibold leading-none text-on-primary whitespace-nowrap transition-opacity hover:opacity-90 md:px-14 md:py-4 md:text-[32px]"
-          >
-            Book Social Games
-          </button>
-        </div>
-      </section>
+      <LandingView onBook={() => setView("form")} />
     );
   }
 
