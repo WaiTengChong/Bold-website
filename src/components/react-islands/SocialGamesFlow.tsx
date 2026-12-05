@@ -161,7 +161,7 @@ function LandingView({ onBook }: { onBook: () => void }) {
         <button
           type="button"
           onClick={onBook}
-          className="sg-landing-cta sg-cta sg-font-subheading inline-flex max-w-full shrink-0 items-center justify-center px-8 py-3.5 text-center text-[26px] leading-none text-on-primary whitespace-nowrap md:px-14 md:py-4 md:text-[32px]"
+          className="sg-landing-cta sg-cta sg-font-heading inline-flex max-w-full shrink-0 items-center justify-center px-8 py-3.5 text-center text-[26px] leading-none text-on-primary whitespace-nowrap md:px-14 md:py-4 md:text-[32px]"
         >
           Book Social Games
         </button>
