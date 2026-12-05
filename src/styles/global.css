@@ -229,6 +229,20 @@
     font-weight: 700;
   }
 
+  .sg-flow .sg-font-body,
+  .sg-flow .bold-page-header p,
+  .sg-flow .bold-demo-badge,
+  .sg-flow .font-sans,
+  .sg-flow input,
+  .sg-flow textarea,
+  .sg-flow select {
+    font-family: "Source Sans 3", "Noto Sans TC", sans-serif;
+  }
+
+  .sg-flow .font-display {
+    font-family: "Bebas Neue", sans-serif;
+  }
+
   .sg-flow .sg-cta {
     background-color: var(--color-primary);
     color: var(--color-on-primary);

@@ -29,7 +29,8 @@ const SG_FLOW_SHELL_NARROW =
 const SG_CTA =
   "sg-cta bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary";
 
-const SG_BODY = "font-sans text-body-md";
+const SG_BODY = "sg-font-body font-sans text-body-md font-light";
+const SG_LABEL = "sg-font-body font-sans text-label-sm uppercase tracking-wide text-on-surface-variant";
 
 function stripPhone(value: string): string {
   return value.replace(/\s/g, "");
@@ -144,7 +145,7 @@ function LandingView({ onBook }: { onBook: () => void }) {
       <button
         type="button"
         onClick={() => setQuality((q) => (q === "1080" ? "720" : "1080"))}
-        className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
+        className="sg-font-body absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] font-light leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
         aria-label={`Background video test: playing ${current.label} (${current.size}). Switch to ${alternate.label} (${alternate.size}).`}
       >
         <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video</span>
@@ -266,20 +267,20 @@ export default function SocialGamesFlow() {
           <p className="flex items-start gap-2">
             <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
             <span>
-              <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+              <span className={`block ${SG_LABEL}`}>
                 {t("socialGames.placeholder.venueLabel")}
               </span>
               {t(PLACEHOLDER_VENUE_KEY)}
             </span>
           </p>
           <p>
-            <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+            <span className={`block ${SG_LABEL}`}>
               {t("socialGames.placeholder.locationLabel")}
             </span>
             {t(PLACEHOLDER_LOCATION_KEY)}
           </p>
           <p>
-            <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+            <span className={`block ${SG_LABEL}`}>
               {t("socialGames.placeholder.slotLabel")}
             </span>
             {t(PLACEHOLDER_SLOT_KEY)}
@@ -359,7 +360,7 @@ export default function SocialGamesFlow() {
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-2 block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">{label}</span>
+      <span className={`mb-2 block ${SG_LABEL}`}>{label}</span>
       {children}
     </label>
   );
@@ -368,8 +369,16 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
 function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-outline-variant/30 pb-3">
-      <dt className="text-on-surface-variant">{label}</dt>
-      <dd className={emphasize ? "sg-font-heading font-display text-headline-sm uppercase text-primary" : "text-on-surface"}>{value}</dd>
+      <dt className={`${SG_BODY} text-on-surface-variant`}>{label}</dt>
+      <dd
+        className={
+          emphasize
+            ? "sg-font-heading font-display text-headline-sm uppercase text-primary"
+            : `${SG_BODY} font-normal text-on-surface`
+        }
+      >
+        {value}
+      </dd>
     </div>
   );
 }
