@@ -201,6 +201,69 @@
   }
 }
 
+@layer components {
+  /* Social Games flow only — Cut 2026-12-05c typography + #0D2B20 CTAs */
+  .sg-flow {
+    --color-primary: #0d2b20;
+    --color-on-primary-container: #0a2219;
+    --color-primary-container: #d2e6dc;
+    --font-sans: "Source Sans 3", "Noto Sans TC", sans-serif;
+    --font-display: "Bebas Neue", sans-serif;
+    --font-body-md: "Source Sans 3", "Noto Sans TC", sans-serif;
+    --font-body-lg: "Source Sans 3", "Noto Sans TC", sans-serif;
+    --font-label-md: "Source Sans 3", "Noto Sans TC", sans-serif;
+    --font-label-sm: "Source Sans 3", "Noto Sans TC", sans-serif;
+    font-family: var(--font-sans);
+    font-weight: 300;
+  }
+
+  .sg-flow .sg-font-heading,
+  .sg-flow .bold-page-header h1,
+  .sg-flow .bold-section-title {
+    font-family: "Bebas Neue", sans-serif;
+    font-weight: 400;
+  }
+
+  .sg-flow .sg-font-subheading {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 700;
+  }
+
+  .sg-flow .sg-font-body,
+  .sg-flow .bold-page-header p,
+  .sg-flow .bold-demo-badge,
+  .sg-flow .font-sans,
+  .sg-flow input,
+  .sg-flow textarea,
+  .sg-flow select {
+    font-family: "Source Sans 3", "Noto Sans TC", sans-serif;
+  }
+
+  .sg-flow .font-display {
+    font-family: "Bebas Neue", sans-serif;
+  }
+
+  .sg-flow .sg-cta {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    transition: background-color 0.15s ease;
+  }
+
+  .sg-flow .sg-cta:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-primary) 78%, white);
+  }
+
+  .sg-flow .sg-cta:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-primary) 90%, black);
+  }
+
+  .sg-flow .sg-cta:disabled {
+    cursor: not-allowed;
+    background-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-surface));
+    color: color-mix(in srgb, var(--color-on-primary) 75%, var(--color-surface));
+  }
+}
+
 /* Marquee — CSS-only, no JS */
 @keyframes bold-scroll {
   0% {

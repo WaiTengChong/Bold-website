@@ -26,6 +26,12 @@ const SG_FORM_SHELL =
 const SG_FLOW_SHELL_NARROW =
   "mx-auto w-full min-w-0 px-margin-mobile pb-stack-xl pt-stack-md md:w-1/2 md:max-w-[50vw] md:px-margin-desktop md:pt-stack-lg";
 
+const SG_CTA =
+  "sg-cta bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary";
+
+const SG_BODY = "sg-font-body font-sans text-body-md font-light";
+const SG_LABEL = "sg-font-body font-sans text-label-sm uppercase tracking-wide text-on-surface-variant";
+
 function stripPhone(value: string): string {
   return value.replace(/\s/g, "");
 }
@@ -139,7 +145,7 @@ function LandingView({ onBook }: { onBook: () => void }) {
       <button
         type="button"
         onClick={() => setQuality((q) => (q === "1080" ? "720" : "1080"))}
-        className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
+        className="sg-font-body absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] font-light leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
         aria-label={`Background video test: playing ${current.label} (${current.size}). Switch to ${alternate.label} (${alternate.size}).`}
       >
         <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video</span>
@@ -149,13 +155,13 @@ function LandingView({ onBook }: { onBook: () => void }) {
         </span>
       </button>
       <div className="relative z-10 flex w-full max-w-full flex-col items-center">
-        <h1 className="mb-5 w-full max-w-full font-sans text-[48px] font-bold leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
+        <h1 className="sg-font-heading mb-5 w-full max-w-full text-[48px] leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
           COMING SOON
         </h1>
         <button
           type="button"
           onClick={onBook}
-          className="sg-landing-cta inline-flex max-w-full shrink-0 items-center justify-center bg-primary px-8 py-3.5 text-center font-sans text-[26px] font-semibold leading-none text-on-primary whitespace-nowrap transition-opacity hover:opacity-90 md:px-14 md:py-4 md:text-[32px]"
+          className="sg-landing-cta sg-cta sg-font-subheading inline-flex max-w-full shrink-0 items-center justify-center px-8 py-3.5 text-center text-[26px] leading-none text-on-primary whitespace-nowrap md:px-14 md:py-4 md:text-[32px]"
         >
           Book Social Games
         </button>
@@ -181,8 +187,7 @@ export default function SocialGamesFlow() {
   const amountLabel =
     locale === "zh" ? t("socialGames.payment.amountZh", { amount: amountMop }) : t("socialGames.payment.amountEn", { amount: amountMop });
 
-  const inputClass =
-    "w-full min-w-0 border border-outline-variant/60 bg-surface px-4 py-3 font-sans text-body-md outline-none focus:border-primary";
+  const inputClass = `w-full min-w-0 border border-outline-variant/60 bg-surface px-4 py-3 ${SG_BODY} outline-none focus:border-primary`;
 
   if (view === "landing") {
     return (
@@ -223,16 +228,16 @@ export default function SocialGamesFlow() {
         </header>
 
         <div className="space-y-4 border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
-          <dl className="space-y-3 font-sans text-body-md">
+          <dl className={`space-y-3 ${SG_BODY}`}>
             <Row label={t("socialGames.field.people")} value={String(safeHeadcount)} />
             <Row label={t("socialGames.payment.rate")} value={t("socialGames.payment.rateValue")} />
             <Row label={t("socialGames.payment.total")} value={amountLabel} emphasize />
           </dl>
-          <p className="font-sans text-body-md text-on-surface-variant">{t("socialGames.payment.noCharge")}</p>
+          <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.payment.noCharge")}</p>
           <button
             type="button"
             onClick={() => setView("success")}
-            className="mt-stack-md w-full min-w-0 bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary transition-opacity hover:opacity-90"
+            className={`mt-stack-md w-full min-w-0 ${SG_CTA}`}
           >
             {t("socialGames.payment.complete")}
           </button>
@@ -258,24 +263,24 @@ export default function SocialGamesFlow() {
           />
         </div>
 
-        <div className="mt-4 space-y-2 font-sans text-body-md text-on-surface">
+        <div className={`mt-4 space-y-2 ${SG_BODY} text-on-surface`}>
           <p className="flex items-start gap-2">
             <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
             <span>
-              <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+              <span className={`block ${SG_LABEL}`}>
                 {t("socialGames.placeholder.venueLabel")}
               </span>
               {t(PLACEHOLDER_VENUE_KEY)}
             </span>
           </p>
           <p>
-            <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+            <span className={`block ${SG_LABEL}`}>
               {t("socialGames.placeholder.locationLabel")}
             </span>
             {t(PLACEHOLDER_LOCATION_KEY)}
           </p>
           <p>
-            <span className="block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">
+            <span className={`block ${SG_LABEL}`}>
               {t("socialGames.placeholder.slotLabel")}
             </span>
             {t(PLACEHOLDER_SLOT_KEY)}
@@ -335,14 +340,14 @@ export default function SocialGamesFlow() {
             />
           </Field>
 
-          <p className="font-sans text-body-md text-on-surface-variant">
+          <p className={`${SG_BODY} text-on-surface-variant`}>
             {t("socialGames.form.ratePreview", { rate: SOCIAL_GAMES_RATE_MOP })}
           </p>
 
           <button
             type="submit"
             disabled={!canConfirm}
-            className="w-full min-w-0 bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`w-full min-w-0 ${SG_CTA}`}
           >
             {t("socialGames.form.confirm")}
           </button>
@@ -355,7 +360,7 @@ export default function SocialGamesFlow() {
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-2 block font-sans text-label-sm uppercase tracking-wide text-on-surface-variant">{label}</span>
+      <span className={`mb-2 block ${SG_LABEL}`}>{label}</span>
       {children}
     </label>
   );
@@ -364,8 +369,16 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
 function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-outline-variant/30 pb-3">
-      <dt className="text-on-surface-variant">{label}</dt>
-      <dd className={emphasize ? "font-display text-headline-sm uppercase text-primary" : "font-medium text-on-surface"}>{value}</dd>
+      <dt className={`${SG_BODY} text-on-surface-variant`}>{label}</dt>
+      <dd
+        className={
+          emphasize
+            ? "sg-font-heading font-display text-headline-sm uppercase text-primary"
+            : `${SG_BODY} font-normal text-on-surface`
+        }
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -390,9 +403,9 @@ function SuccessPanel({
       <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-primary-container text-primary">
         <Check className="size-7" aria-hidden />
       </div>
-      <h2 className="font-display text-headline-lg uppercase text-primary">{t("socialGames.success.title")}</h2>
-      <p className="mt-3 font-sans text-body-md text-on-surface-variant">{t("socialGames.success.message")}</p>
-      <dl className="mx-auto mt-stack-md max-w-md space-y-2 text-left font-sans text-body-md">
+      <h2 className="sg-font-heading font-display text-headline-lg uppercase text-primary">{t("socialGames.success.title")}</h2>
+      <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.success.message")}</p>
+      <dl className={`mx-auto mt-stack-md max-w-md space-y-2 text-left ${SG_BODY}`}>
         <Row label={t("socialGames.field.people")} value={String(headcount)} />
         <Row label={t("socialGames.field.date")} value={date} />
         <Row label={t("socialGames.field.time")} value={time} />
@@ -401,7 +414,7 @@ function SuccessPanel({
       <button
         type="button"
         onClick={onDone}
-        className="mt-stack-lg w-full min-w-0 bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary transition-opacity hover:opacity-90 md:w-auto md:px-10"
+        className={`mt-stack-lg w-full min-w-0 md:w-auto md:px-10 ${SG_CTA}`}
       >
         {t("socialGames.success.done")}
       </button>
