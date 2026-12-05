@@ -193,6 +193,12 @@
   .sg-landing-cta {
     border-radius: 2rem;
   }
+
+  .sg-landing-sound-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+  }
 }
 
 /* Marquee — CSS-only, no JS */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
-import { Check, MapPin } from "lucide-react";
+import { Check, MapPin, Volume2, VolumeX } from "lucide-react";
 import { PHOTOS, VIDEOS } from "@/lib/photos";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import { useLocale } from "@/lib/use-locale";
@@ -14,8 +14,8 @@ const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
 type LandingVideoQuality = "1080" | "720";
 
 const LANDING_VIDEO_BY_QUALITY: Record<LandingVideoQuality, { src: string; label: string; size: string }> = {
-  "1080": { src: VIDEOS.socialGamesLanding, label: "1080p", size: "7.2 MB" },
-  "720": { src: VIDEOS.socialGamesLanding720, label: "720p", size: "1.8 MB" },
+  "1080": { src: VIDEOS.socialGamesLanding, label: "1080p", size: "7.4 MB" },
+  "720": { src: VIDEOS.socialGamesLanding720, label: "720p", size: "2.0 MB" },
 };
 
 /** Form: full width + padding on mobile; ~50% centered on md+. */
@@ -36,10 +36,15 @@ function formComplete(people: string, phone: string, date: string, time: string)
   return Number.isFinite(count) && count >= 1 && /^\d{6,15}$/.test(digits) && date.length > 0 && time.length > 0;
 }
 
-function bindLandingVideoAutoplay(el: HTMLVideoElement): () => void {
-  el.muted = true;
-  el.defaultMuted = true;
-  el.setAttribute("muted", "");
+function applyVideoMuted(el: HTMLVideoElement, muted: boolean): void {
+  el.muted = muted;
+  el.defaultMuted = muted;
+  if (muted) el.setAttribute("muted", "");
+  else el.removeAttribute("muted");
+}
+
+function bindLandingVideoAutoplay(el: HTMLVideoElement, muted: boolean): () => void {
+  applyVideoMuted(el, muted);
   el.setAttribute("playsinline", "");
   el.setAttribute("webkit-playsinline", "true");
 
@@ -71,15 +76,24 @@ function bindLandingVideoAutoplay(el: HTMLVideoElement): () => void {
   };
 }
 
-function LandingBackgroundVideo({ src }: { src: string }) {
+function LandingBackgroundVideo({ src, muted }: { src: string; muted: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
     el.load();
-    return bindLandingVideoAutoplay(el);
+    return bindLandingVideoAutoplay(el, mutedRef.current);
   }, [src]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    applyVideoMuted(el, muted);
+    if (!muted) void el.play().catch(() => undefined);
+  }, [muted]);
 
   return (
     <video
@@ -87,7 +101,7 @@ function LandingBackgroundVideo({ src }: { src: string }) {
       src={src}
       autoPlay
       loop
-      muted
+      muted={muted}
       playsInline
       preload="auto"
       disablePictureInPicture
@@ -103,6 +117,7 @@ function LandingBackgroundVideo({ src }: { src: string }) {
 
 function LandingView({ onBook }: { onBook: () => void }) {
   const [quality, setQuality] = useState<LandingVideoQuality>("1080");
+  const [soundMuted, setSoundMuted] = useState(true);
   const current = LANDING_VIDEO_BY_QUALITY[quality];
   const alternate = LANDING_VIDEO_BY_QUALITY[quality === "1080" ? "720" : "1080"];
 
@@ -111,11 +126,20 @@ function LandingView({ onBook }: { onBook: () => void }) {
       className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
       aria-label="Social games"
     >
-      <LandingBackgroundVideo src={current.src} />
+      <LandingBackgroundVideo src={current.src} muted={soundMuted} />
+      <button
+        type="button"
+        onClick={() => setSoundMuted((m) => !m)}
+        className="sg-landing-sound-toggle absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex shrink-0 items-center justify-center border border-white/35 bg-black/55 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-black/70 md:right-4 md:top-4"
+        aria-label={soundMuted ? "Play background music" : "Mute background music"}
+        aria-pressed={!soundMuted}
+      >
+        {soundMuted ? <VolumeX className="size-5" aria-hidden /> : <Volume2 className="size-5" aria-hidden />}
+      </button>
       <button
         type="button"
         onClick={() => setQuality((q) => (q === "1080" ? "720" : "1080"))}
-        className="absolute left-3 right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 mx-auto max-w-[min(100%,22rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-auto md:right-4 md:top-4 md:max-w-[20rem] md:text-xs"
+        className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
         aria-label={`Background video test: playing ${current.label} (${current.size}). Switch to ${alternate.label} (${alternate.size}).`}
       >
         <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video</span>
