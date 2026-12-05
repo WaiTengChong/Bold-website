@@ -130,7 +130,7 @@ function LandingView({ onBook }: { onBook: () => void }) {
       <button
         type="button"
         onClick={() => setSoundMuted((m) => !m)}
-        className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex size-11 shrink-0 items-center justify-center rounded-full border border-white/35 bg-black/55 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-black/70 md:right-4 md:top-4"
+        className="sg-landing-sound-toggle absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex shrink-0 items-center justify-center border border-white/35 bg-black/55 text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-black/70 md:right-4 md:top-4"
         aria-label={soundMuted ? "Play background music" : "Mute background music"}
         aria-pressed={!soundMuted}
       >
