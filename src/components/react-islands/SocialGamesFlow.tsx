@@ -11,6 +11,14 @@ const PLACEHOLDER_VENUE_KEY = "socialGames.placeholder.venue" as const;
 const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
 const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
 
+/** Form: full width + padding on mobile; ~50% centered on md+. */
+const SG_FORM_SHELL =
+  "mx-auto flex w-full min-w-0 flex-col px-margin-mobile pb-stack-xl pt-stack-md md:min-h-dvh md:w-1/2 md:max-w-[50vw] md:justify-center md:px-margin-desktop md:py-stack-lg";
+
+/** Payment/success: same horizontal width as form so the flow does not jump. */
+const SG_FLOW_SHELL_NARROW =
+  "mx-auto w-full min-w-0 px-margin-mobile pb-stack-xl pt-stack-md md:w-1/2 md:max-w-[50vw] md:px-margin-desktop md:pt-stack-lg";
+
 function stripPhone(value: string): string {
   return value.replace(/\s/g, "");
 }
@@ -21,39 +29,67 @@ function formComplete(people: string, phone: string, date: string, time: string)
   return Number.isFinite(count) && count >= 1 && /^\d{6,15}$/.test(digits) && date.length > 0 && time.length > 0;
 }
 
+function bindLandingVideoAutoplay(el: HTMLVideoElement): () => void {
+  el.muted = true;
+  el.defaultMuted = true;
+  el.setAttribute("muted", "");
+  el.setAttribute("playsinline", "");
+  el.setAttribute("webkit-playsinline", "true");
+
+  let disposed = false;
+  const tryPlay = () => {
+    if (disposed) return;
+    // play() can set paused=false before data is ready; keep retrying until frames advance.
+    if (!el.paused && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && el.currentTime > 0) return;
+    void el.play().catch(() => undefined);
+  };
+
+  const events = ["loadedmetadata", "loadeddata", "canplay", "canplaythrough"] as const;
+  for (const name of events) el.addEventListener(name, tryPlay);
+
+  tryPlay();
+  const retryTimers = [0, 50, 150, 400, 900, 1800].map((ms) =>
+    window.setTimeout(tryPlay, ms),
+  );
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") tryPlay();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+
+  return () => {
+    disposed = true;
+    for (const name of events) el.removeEventListener(name, tryPlay);
+    for (const id of retryTimers) window.clearTimeout(id);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
 function LandingBackgroundVideo() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    el.setAttribute("webkit-playsinline", "true");
-    el.setAttribute("playsinline", "true");
-    const play = () => {
-      void el.play().catch(() => undefined);
-    };
-    play();
-    el.addEventListener("canplay", play);
-    return () => el.removeEventListener("canplay", play);
+    return bindLandingVideoAutoplay(el);
   }, []);
 
   return (
     <video
       ref={videoRef}
+      src={VIDEOS.socialGamesLanding}
       autoPlay
       loop
       muted
       playsInline
+      preload="auto"
       disablePictureInPicture
       disableRemotePlayback
       controlsList="nodownload nofullscreen noremoteplayback"
       tabIndex={-1}
-      className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
+      className="sg-landing-video pointer-events-none absolute inset-0 h-full w-full select-none"
       aria-hidden
       onContextMenu={(e) => e.preventDefault()}
-    >
-      <source src={VIDEOS.socialGamesLanding} type="video/mp4" />
-    </video>
+    />
   );
 }
 
@@ -80,30 +116,20 @@ export default function SocialGamesFlow() {
   if (view === "landing") {
     return (
       <section
-        className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden px-margin-mobile py-stack-lg text-center"
+        className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
         aria-label="Social games"
       >
         <LandingBackgroundVideo />
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-on-surface/60 via-on-surface/45 to-on-surface/70"
-          aria-hidden
-        />
-        <div className="relative z-10 flex flex-col items-center">
-          <p
-            className="mb-stack-md font-display text-[3rem] uppercase tracking-wide text-primary drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)] md:text-[4rem]"
-            aria-label="BOLD Pickleball"
-          >
-            BOLD
-          </p>
-          <p className="mb-stack-lg font-sans text-body-lg font-light tracking-wide text-inverse-on-surface drop-shadow-sm">
-            coming soon
-          </p>
+        <div className="relative z-10 flex w-full max-w-full flex-col items-center">
+          <h1 className="mb-5 w-full max-w-full font-sans text-[48px] font-bold leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
+            COMING SOON
+          </h1>
           <button
             type="button"
             onClick={() => setView("form")}
-            className="sg-landing-cta inline-flex max-w-[min(100%,22rem)] shrink-0 items-center justify-center bg-primary px-8 py-4 text-center font-sans text-lg font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:px-12 md:py-5 md:text-xl"
+            className="sg-landing-cta inline-flex max-w-full shrink-0 items-center justify-center bg-primary px-8 py-3.5 text-center font-sans text-[26px] font-semibold leading-none text-on-primary whitespace-nowrap transition-opacity hover:opacity-90 md:px-14 md:py-4 md:text-[32px]"
           >
-            book social games
+            Book Social Games
           </button>
         </div>
       </section>
@@ -112,7 +138,7 @@ export default function SocialGamesFlow() {
 
   if (view === "success") {
     return (
-      <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+      <div className={SG_FLOW_SHELL_NARROW}>
         <SuccessPanel
           headcount={safeHeadcount}
           amountLabel={amountLabel}
@@ -133,7 +159,7 @@ export default function SocialGamesFlow() {
 
   if (view === "payment") {
     return (
-      <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+      <div className={SG_FLOW_SHELL_NARROW}>
         <header className="bold-page-header">
           <h1>{t("socialGames.payment.title")}</h1>
           <p>{t("socialGames.payment.subtitle")}</p>
@@ -162,7 +188,7 @@ export default function SocialGamesFlow() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+    <div className={SG_FORM_SHELL}>
       <header className="bold-page-header">
         <h1>{t("socialGames.form.title")}</h1>
         <p>{t("socialGames.form.subtitle")}</p>
