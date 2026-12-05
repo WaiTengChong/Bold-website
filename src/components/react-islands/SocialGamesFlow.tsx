@@ -1,4 +1,3 @@
-import Hls from "hls.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { Check, MapPin, Volume2, VolumeX } from "lucide-react";
@@ -11,25 +10,6 @@ type View = "landing" | "form" | "payment" | "success";
 const PLACEHOLDER_VENUE_KEY = "socialGames.placeholder.venue" as const;
 const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
 const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
-
-type LandingVideoQuality = "1080" | "720";
-/** null = HLS adaptive bitrate (ABR); otherwise lock to that variant playlist. */
-type LandingForceQuality = LandingVideoQuality | null;
-
-const LANDING_HLS_BY_QUALITY: Record<LandingVideoQuality, { playlist: string; label: string }> = {
-  "1080": { playlist: VIDEOS.socialGamesLandingHls1080, label: "1080p" },
-  "720": { playlist: VIDEOS.socialGamesLandingHls720, label: "720p" },
-};
-
-const SG_HLS_LEVEL: Record<LandingVideoQuality, number> = { "1080": 0, "720": 1 };
-
-function sgVideoHeightToQuality(height: number): LandingVideoQuality {
-  return height >= 1000 ? "1080" : "720";
-}
-
-function nativeHlsSupported(video: HTMLVideoElement): boolean {
-  return video.canPlayType("application/vnd.apple.mpegurl") !== "" || video.canPlayType("application/x-mpegURL") !== "";
-}
 
 /** Form: full width + padding on mobile; ~50% centered on md+. */
 const SG_FORM_SHELL =
@@ -60,11 +40,6 @@ function applyVideoMuted(el: HTMLVideoElement, muted: boolean): void {
   el.defaultMuted = muted;
   if (muted) el.setAttribute("muted", "");
   else el.removeAttribute("muted");
-}
-
-/** Progressive MP4 when native HLS never paints (iOS); one file only — never both on initial load. */
-function landingMp4ForQuality(forceQuality: LandingForceQuality): string {
-  return forceQuality === "720" ? VIDEOS.socialGamesLanding720 : VIDEOS.socialGamesLanding;
 }
 
 function bindVideoFramePainted(el: HTMLVideoElement, onPainted: () => void): () => void {
@@ -111,7 +86,7 @@ function bindLandingVideoAutoplay(el: HTMLVideoElement, muted: boolean): () => v
     void el.play().catch(() => undefined);
   };
 
-  const events = ["loadedmetadata", "loadeddata", "canplay", "canplaythrough"] as const;
+  const events = ["loadedmetadata", "loadeddata", "canplay", "canplaythrough", "playing"] as const;
   for (const name of events) el.addEventListener(name, tryPlay);
 
   tryPlay();
@@ -131,144 +106,23 @@ function bindLandingVideoAutoplay(el: HTMLVideoElement, muted: boolean): () => v
   };
 }
 
-function LandingBackgroundVideo({
-  forceQuality,
-  muted,
-  onPlaybackQuality,
-}: {
-  forceQuality: LandingForceQuality;
-  muted: boolean;
-  onPlaybackQuality: (q: LandingVideoQuality) => void;
-}) {
+function LandingBackgroundVideo({ muted }: { muted: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
   const mutedRef = useRef(muted);
   const [framePainted, setFramePainted] = useState(false);
-  const framePaintedRef = useRef(false);
-  framePaintedRef.current = framePainted;
   mutedRef.current = muted;
 
   useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
     setFramePainted(false);
-    const el = videoRef.current;
-    if (!el) return;
-    return bindVideoFramePainted(el, () => setFramePainted(true));
-  }, [forceQuality]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
+    const cleanupPainted = bindVideoFramePainted(el, () => setFramePainted(true));
     const cleanupAutoplay = bindLandingVideoAutoplay(el, mutedRef.current);
-
-    const syncQualityFromVideo = () => {
-      const h = el.videoHeight;
-      if (h > 0) onPlaybackQuality(sgVideoHeightToQuality(h));
-    };
-    if (Hls.isSupported()) {
-      const hls = new Hls({
-        startLevel: -1,
-        capLevelToPlayerSize: true,
-        maxMaxBufferLength: 30,
-      });
-      hlsRef.current = hls;
-      hls.loadSource(VIDEOS.socialGamesLandingHlsMaster);
-      hls.attachMedia(el);
-      hls.on(Hls.Events.LEVEL_SWITCHED, (_, data) => {
-        const h = hls.levels[data.level]?.height;
-        if (h) onPlaybackQuality(sgVideoHeightToQuality(h));
-      });
-      hls.on(Hls.Events.MANIFEST_PARSED, syncQualityFromVideo);
-
-      return () => {
-        hls.destroy();
-        hlsRef.current = null;
-        cleanupAutoplay();
-      };
-    }
-
-    if (nativeHlsSupported(el)) {
-      el.src = VIDEOS.socialGamesLandingHlsMaster;
-      el.addEventListener("resize", syncQualityFromVideo);
-      el.addEventListener("loadedmetadata", syncQualityFromVideo);
-      return () => {
-        el.removeEventListener("resize", syncQualityFromVideo);
-        el.removeEventListener("loadedmetadata", syncQualityFromVideo);
-        el.removeAttribute("src");
-        el.load();
-        cleanupAutoplay();
-      };
-    }
-
-    el.src = VIDEOS.socialGamesLanding;
-    return cleanupAutoplay;
-  }, [onPlaybackQuality]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el || Hls.isSupported() || !nativeHlsSupported(el)) return;
-
-    const mp4Url = landingMp4ForQuality(forceQuality);
-    let cancelled = false;
-
-    const timer = window.setTimeout(() => {
-      if (cancelled || framePaintedRef.current) return;
-      if (el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return;
-      if (el.currentSrc.includes(mp4Url)) return;
-
-      setFramePainted(false);
-      const resumeAt = el.currentTime;
-      el.src = mp4Url;
-      const onMeta = () => {
-        if (resumeAt > 0 && Number.isFinite(resumeAt)) el.currentTime = resumeAt;
-        el.removeEventListener("loadedmetadata", onMeta);
-        void el.play().catch(() => undefined);
-      };
-      el.addEventListener("loadedmetadata", onMeta);
-    }, 4000);
-
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      cleanupPainted();
+      cleanupAutoplay();
     };
-  }, [forceQuality]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-    const hls = hlsRef.current;
-    const resumeAt = el.currentTime;
-
-    if (hls) {
-      if (forceQuality === null) {
-        hls.currentLevel = -1;
-        hls.nextLevel = -1;
-      } else {
-        const level = SG_HLS_LEVEL[forceQuality];
-        hls.loadLevel = level;
-        hls.nextLevel = level;
-      }
-      return;
-    }
-
-    if (!nativeHlsSupported(el)) return;
-
-    const url =
-      forceQuality === null
-        ? VIDEOS.socialGamesLandingHlsMaster
-        : LANDING_HLS_BY_QUALITY[forceQuality].playlist;
-    const applyNativeSrc = () => {
-      if (el.currentSrc.includes(url)) return;
-      setFramePainted(false);
-      el.src = url;
-      const onMeta = () => {
-        if (resumeAt > 0 && Number.isFinite(resumeAt)) el.currentTime = resumeAt;
-        el.removeEventListener("loadedmetadata", onMeta);
-        void el.play().catch(() => undefined);
-      };
-      el.addEventListener("loadedmetadata", onMeta);
-    };
-    applyNativeSrc();
-  }, [forceQuality]);
+  }, []);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -290,12 +144,13 @@ function LandingBackgroundVideo({
       />
       <video
         ref={videoRef}
+        src={VIDEOS.socialGamesLanding}
         poster={VIDEOS.socialGamesLandingPoster}
         autoPlay
         loop
         muted={muted}
         playsInline
-        preload="metadata"
+        preload="auto"
         disablePictureInPicture
         disableRemotePlayback
         controlsList="nodownload nofullscreen noremoteplayback"
@@ -307,39 +162,15 @@ function LandingBackgroundVideo({
   );
 }
 
-function cycleForceQuality(current: LandingForceQuality): LandingForceQuality {
-  if (current === null) return "1080";
-  if (current === "1080") return "720";
-  return null;
-}
-
 function LandingView({ onBook }: { onBook: () => void }) {
-  const [forceQuality, setForceQuality] = useState<LandingForceQuality>(null);
-  const [playbackQuality, setPlaybackQuality] = useState<LandingVideoQuality | null>(null);
   const [soundMuted, setSoundMuted] = useState(true);
-
-  const playingLabel = playbackQuality ? LANDING_HLS_BY_QUALITY[playbackQuality].label : "…";
-  const chipPrimary =
-    forceQuality === null
-      ? `Auto (HLS ABR) · playing ${playingLabel}`
-      : `Forced ${LANDING_HLS_BY_QUALITY[forceQuality].label}`;
-  const chipSecondary =
-    forceQuality === null
-      ? `Tap to lock ${LANDING_HLS_BY_QUALITY["1080"].label}`
-      : forceQuality === "1080"
-        ? `Tap for forced ${LANDING_HLS_BY_QUALITY["720"].label}, then auto`
-        : `Tap for auto (ABR)`;
 
   return (
     <section
       className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
       aria-label="Social games"
     >
-      <LandingBackgroundVideo
-        forceQuality={forceQuality}
-        muted={soundMuted}
-        onPlaybackQuality={setPlaybackQuality}
-      />
+      <LandingBackgroundVideo muted={soundMuted} />
       <button
         type="button"
         onClick={() => setSoundMuted((m) => !m)}
@@ -348,17 +179,6 @@ function LandingView({ onBook }: { onBook: () => void }) {
         aria-pressed={!soundMuted}
       >
         {soundMuted ? <VolumeX className="size-5" aria-hidden /> : <Volume2 className="size-5" aria-hidden />}
-      </button>
-      <button
-        type="button"
-        onClick={() => setForceQuality((q) => cycleForceQuality(q))}
-        className="sg-font-body absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 max-w-[min(calc(100%-4rem),20rem)] rounded-md border border-white/30 bg-black/55 px-3 py-2 font-sans text-left text-[11px] font-light leading-snug text-white backdrop-blur-sm transition-colors hover:bg-black/70 md:left-4 md:top-4 md:max-w-[20rem] md:text-xs"
-        aria-label={`Background video test: ${chipPrimary}. ${chipSecondary}`}
-      >
-        <span className="block font-semibold uppercase tracking-wide text-white/90">Test · BG video (HLS)</span>
-        <span className="mt-0.5 block">
-          <span className="font-semibold">{chipPrimary}</span> — {chipSecondary}
-        </span>
       </button>
       <div className="relative z-10 flex w-full max-w-full flex-col items-center">
         <h1 className="sg-font-heading mb-5 w-full max-w-full text-[64px] leading-none tracking-tight text-white md:mb-7 md:text-[96px]">
