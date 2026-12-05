@@ -11,6 +11,14 @@ const PLACEHOLDER_VENUE_KEY = "socialGames.placeholder.venue" as const;
 const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
 const PLACEHOLDER_SLOT_KEY = "socialGames.placeholder.slot" as const;
 
+/** Form: full width + padding on mobile; ~50% centered on md+. */
+const SG_FORM_SHELL =
+  "mx-auto flex w-full min-w-0 flex-col px-margin-mobile pb-stack-xl pt-stack-md md:min-h-dvh md:w-1/2 md:max-w-[50vw] md:justify-center md:px-margin-desktop md:py-stack-lg";
+
+/** Payment/success: same horizontal width as form so the flow does not jump. */
+const SG_FLOW_SHELL_NARROW =
+  "mx-auto w-full min-w-0 px-margin-mobile pb-stack-xl pt-stack-md md:w-1/2 md:max-w-[50vw] md:px-margin-desktop md:pt-stack-lg";
+
 function stripPhone(value: string): string {
   return value.replace(/\s/g, "");
 }
@@ -134,7 +142,7 @@ export default function SocialGamesFlow() {
 
   if (view === "success") {
     return (
-      <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+      <div className={SG_FLOW_SHELL_NARROW}>
         <SuccessPanel
           headcount={safeHeadcount}
           amountLabel={amountLabel}
@@ -155,7 +163,7 @@ export default function SocialGamesFlow() {
 
   if (view === "payment") {
     return (
-      <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+      <div className={SG_FLOW_SHELL_NARROW}>
         <header className="bold-page-header">
           <h1>{t("socialGames.payment.title")}</h1>
           <p>{t("socialGames.payment.subtitle")}</p>
@@ -184,7 +192,7 @@ export default function SocialGamesFlow() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-container-max px-margin-mobile pb-stack-xl pt-stack-md md:px-margin-desktop md:pt-stack-lg">
+    <div className={SG_FORM_SHELL}>
       <header className="bold-page-header">
         <h1>{t("socialGames.form.title")}</h1>
         <p>{t("socialGames.form.subtitle")}</p>
