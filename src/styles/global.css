@@ -204,43 +204,52 @@
 @layer components {
   /* Social Games flow only — Cut 2026-12-05c typography + #0D2B20 CTAs */
   .sg-flow {
+    --sg-font-stack: "Bebas Neue", "Noto Sans TC", sans-serif;
     --color-primary: #0d2b20;
     --color-on-primary-container: #0a2219;
     --color-primary-container: #d2e6dc;
-    --font-sans: "Source Sans 3", "Noto Sans TC", sans-serif;
-    --font-display: "Bebas Neue", sans-serif;
-    --font-body-md: "Source Sans 3", "Noto Sans TC", sans-serif;
-    --font-body-lg: "Source Sans 3", "Noto Sans TC", sans-serif;
-    --font-label-md: "Source Sans 3", "Noto Sans TC", sans-serif;
-    --font-label-sm: "Source Sans 3", "Noto Sans TC", sans-serif;
-    font-family: var(--font-sans);
+    --font-sans: var(--sg-font-stack);
+    --font-display: var(--sg-font-stack);
+    --font-body-md: var(--sg-font-stack);
+    --font-body-lg: var(--sg-font-stack);
+    --font-label-md: var(--sg-font-stack);
+    --font-label-sm: var(--sg-font-stack);
+    --font-headline-lg: var(--sg-font-stack);
+    --font-headline-sm: var(--sg-font-stack);
+    --font-headline-lg-mobile: var(--sg-font-stack);
+    font-family: var(--sg-font-stack);
     font-weight: 300;
   }
 
   .sg-flow .sg-font-heading,
+  .sg-flow .sg-font-subheading,
+  .sg-flow .sg-font-body,
   .sg-flow .bold-page-header h1,
-  .sg-flow .bold-section-title {
-    font-family: "Bebas Neue", sans-serif;
+  .sg-flow .bold-page-header p,
+  .sg-flow .bold-section-title,
+  .sg-flow .bold-demo-badge,
+  .sg-flow .font-sans,
+  .sg-flow .font-display,
+  .sg-flow input,
+  .sg-flow textarea,
+  .sg-flow select,
+  .sg-flow button {
+    font-family: var(--sg-font-stack);
+  }
+
+  .sg-flow .sg-font-heading,
+  .sg-flow .sg-font-subheading,
+  .sg-flow .bold-page-header h1,
+  .sg-flow .bold-section-title,
+  .sg-flow .font-display {
     font-weight: 400;
   }
 
-  .sg-flow .sg-font-subheading {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 700;
-  }
-
-  .sg-flow .sg-font-body,
-  .sg-flow .bold-page-header p,
-  .sg-flow .bold-demo-badge,
-  .sg-flow .font-sans,
-  .sg-flow input,
-  .sg-flow textarea,
-  .sg-flow select {
-    font-family: "Source Sans 3", "Noto Sans TC", sans-serif;
-  }
-
-  .sg-flow .font-display {
-    font-family: "Bebas Neue", sans-serif;
+  html:lang(zh-Hant) .sg-flow .bold-page-header h1,
+  html:lang(zh-Hant) .sg-flow .sg-font-heading,
+  html:lang(zh-Hant) .sg-flow .sg-font-subheading,
+  html:lang(zh-Hant) .sg-flow .font-display {
+    font-weight: 300;
   }
 
   .sg-flow .sg-cta {
