@@ -11,6 +11,10 @@ export const VIDEOS = {
   socialGamesLanding: withBase("/videos/social-games-landing.mp4"),
   /** Temporary review asset for landing background A/B (Tony). */
   socialGamesLanding720: withBase("/videos/social-games-landing-720.mp4"),
+  socialGamesLandingPoster: withBase("/videos/social-games-landing-poster.jpg"),
+  socialGamesLandingHlsMaster: withBase("/videos/hls/master.m3u8"),
+  socialGamesLandingHls1080: withBase("/videos/hls/1080/playlist.m3u8"),
+  socialGamesLandingHls720: withBase("/videos/hls/720/playlist.m3u8"),
 } as const;
 
 export type GalleryImage = {
