@@ -2,6 +2,8 @@
 
 NestJS service under `/api/v1` with plain SQL via `pg` (no ORM). Pair with the Astro frontend by setting `PUBLIC_API_BASE` (see repo `.env.example`).
 
+**Full local stack (Postgres + API + Astro):** see the Traditional Chinese guide in the [repository root README](../README.md).
+
 ## Quick start (Docker)
 
 From the repo root:
@@ -51,7 +53,7 @@ Run the stack on a host with a public URL (VPS, tunnel, etc.):
 3. Terminate TLS on reverse proxy (Caddy, nginx, Cloudflare Tunnel) and forward to `PORT` (3000).
 4. Point the Astro preview at `PUBLIC_API_BASE=https://your-api.example.com/api/v1`.
 
-Do **not** merge this PR for production GitHub Pages — the static site at `https://waitengchong.github.io/Bold-website/` stays on demo localStorage unless a coordinator wires preview env vars.
+**GitHub Pages:** the published site at `https://waitengchong.github.io/Bold-website/` keeps demo `localStorage` behavior unless `PUBLIC_API_BASE` is set at **build time** for that deployment. This repo’s Pages workflow does not set it by default.
 
 ## Seed admin (staff table)
 
