@@ -86,7 +86,7 @@ function LandingBackgroundVideo() {
       disableRemotePlayback
       controlsList="nodownload nofullscreen noremoteplayback"
       tabIndex={-1}
-      className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
+      className="sg-landing-video pointer-events-none absolute inset-0 h-full w-full select-none"
       aria-hidden
       onContextMenu={(e) => e.preventDefault()}
     />
@@ -116,24 +116,20 @@ export default function SocialGamesFlow() {
   if (view === "landing") {
     return (
       <section
-        className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden px-margin-mobile py-stack-lg text-center"
+        className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
         aria-label="Social games"
       >
         <LandingBackgroundVideo />
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-on-surface/60 via-on-surface/45 to-on-surface/70"
-          aria-hidden
-        />
-        <div className="relative z-10 flex flex-col items-center">
-          <p className="mb-stack-lg font-sans text-headline-lg font-bold tracking-wide text-inverse-on-surface drop-shadow-md">
-            coming soon
-          </p>
+        <div className="relative z-10 flex w-full max-w-full flex-col items-center">
+          <h1 className="mb-5 w-full max-w-full font-sans text-[48px] font-bold leading-none tracking-tight text-white md:mb-7 md:text-[72px]">
+            COMING SOON
+          </h1>
           <button
             type="button"
             onClick={() => setView("form")}
-            className="sg-landing-cta inline-flex max-w-[min(100%,22rem)] shrink-0 items-center justify-center bg-primary px-8 py-4 text-center font-sans text-xl font-medium leading-none tracking-wide text-on-primary whitespace-nowrap shadow-lg transition-opacity hover:opacity-90 md:px-12 md:py-5 md:text-2xl"
+            className="sg-landing-cta inline-flex max-w-full shrink-0 items-center justify-center bg-primary px-8 py-3.5 text-center font-sans text-[26px] font-semibold leading-none text-on-primary whitespace-nowrap transition-opacity hover:opacity-90 md:px-14 md:py-4 md:text-[32px]"
           >
-            book social games
+            Book Social Games
           </button>
         </div>
       </section>

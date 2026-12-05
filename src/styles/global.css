@@ -178,7 +178,18 @@
     color: var(--color-on-primary);
   }
 
-  /* Theme sets --radius-full: 0; explicit radius for Social Games landing CTA pill. */
+  /* Social Games landing — Figma crop + pill CTA (--radius-full is 0 in theme). */
+  .sg-landing-video {
+    object-fit: cover;
+    object-position: center 46%;
+  }
+
+  @media (min-width: 48rem) {
+    .sg-landing-video {
+      object-position: center 38%;
+    }
+  }
+
   .sg-landing-cta {
     border-radius: 2rem;
   }
