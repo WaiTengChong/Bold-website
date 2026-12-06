@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
-import { Check, ChevronLeft, ChevronRight, MapPin, Volume2, VolumeX } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Volume2, VolumeX } from "lucide-react";
+import { SOCIAL_GAMES_DEFAULT_DIAL_CODE, SOCIAL_GAMES_PHONE_DIAL_CODES } from "@/lib/phone-codes";
 import { SOCIAL_GAMES_GALLERY, VIDEOS } from "@/lib/photos";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import {
@@ -39,16 +40,13 @@ function stripPhone(value: string): string {
   return value.replace(/\s/g, "");
 }
 
-function step2Complete(people: string, phone: string, remaining: number): boolean {
-  const count = Number.parseInt(people, 10);
+function step2Complete(headcount: number, phone: string, remaining: number): boolean {
   const digits = stripPhone(phone);
-  return (
-    Number.isFinite(count) &&
-    count >= 1 &&
-    count <= remaining &&
-    /^\d{6,15}$/.test(digits)
-  );
+  return headcount >= 1 && headcount <= remaining && /^\d{6,15}$/.test(digits);
 }
+
+const SG_SEAT_SELECTED =
+  "border-[#8B1538]/50 bg-[#8B1538] text-white";
 
 function formatSlotDate(slot: SocialGamesDemoSlot, locale: "en" | "zh"): string {
   const tag = locale === "zh" ? "zh-Hant" : "en";
@@ -319,18 +317,29 @@ function VenueBlock({
 
 function SeatMap({
   bookedCount,
+  selectedOpenCount,
   t,
 }: {
   bookedCount: number;
+  selectedOpenCount: number;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
 }) {
   const seats = useMemo(() => {
-    const list: ("booked" | "open")[] = [];
+    const list: ("booked" | "open" | "selected")[] = [];
+    let openIndex = 0;
     for (let i = 0; i < SOCIAL_GAMES_SESSION_CAPACITY; i++) {
-      list.push(i < bookedCount ? "booked" : "open");
+      if (i < bookedCount) {
+        list.push("booked");
+      } else if (openIndex < selectedOpenCount) {
+        list.push("selected");
+        openIndex++;
+      } else {
+        list.push("open");
+        openIndex++;
+      }
     }
     return list;
-  }, [bookedCount]);
+  }, [bookedCount, selectedOpenCount]);
 
   return (
     <div className="min-w-0">
@@ -343,9 +352,17 @@ function SeatMap({
             className={`flex aspect-square min-w-0 items-center justify-center rounded-lg border text-label-sm font-medium ${
               state === "booked"
                 ? "border-outline-variant/40 bg-outline-variant/25 text-on-surface-variant"
-                : "border-primary/35 bg-primary-container/40 text-primary"
+                : state === "selected"
+                  ? SG_SEAT_SELECTED
+                  : "border-primary/35 bg-primary-container/40 text-primary"
             }`}
-            aria-label={state === "booked" ? t("socialGames.seats.booked") : t("socialGames.seats.open")}
+            aria-label={
+              state === "booked"
+                ? t("socialGames.seats.booked")
+                : state === "selected"
+                  ? t("socialGames.seats.open")
+                  : t("socialGames.seats.open")
+            }
           >
             <span className="sr-only">
               {state === "booked" ? t("socialGames.seats.booked") : t("socialGames.seats.open")}
@@ -366,20 +383,22 @@ export default function SocialGamesFlow() {
   const [view, setView] = useState<View>("landing");
   const [formStep, setFormStep] = useState<FormStep>(1);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
-  const [people, setPeople] = useState("1");
+  const [headcount, setHeadcount] = useState(1);
+  const [dialCode, setDialCode] = useState(SOCIAL_GAMES_DEFAULT_DIAL_CODE);
   const [phone, setPhone] = useState("");
 
   const selectedSlot = findDemoSlot(selectedSlotId);
   const date = selectedSlot?.dateIso ?? "";
   const time = selectedSlot?.time24 ?? "";
 
-  const headcount = Number.parseInt(people, 10);
-  const safeHeadcount = Number.isFinite(headcount) && headcount >= 1 ? headcount : 0;
+  const safeHeadcount = headcount >= 1 ? headcount : 0;
   const amountMop = socialGamesAmountMop(safeHeadcount);
+  const headcountAtMin = headcount <= 1;
+  const headcountAtMax = headcount >= REMAINING_OPEN;
 
   const canConfirmStep2 = useMemo(
-    () => step2Complete(people, phone, REMAINING_OPEN),
-    [people, phone],
+    () => step2Complete(headcount, phone, REMAINING_OPEN),
+    [headcount, phone],
   );
 
   const amountLabel =
@@ -388,7 +407,8 @@ export default function SocialGamesFlow() {
   const inputClass = `w-full min-w-0 border border-outline-variant/60 bg-surface px-4 py-3 ${SG_BODY} outline-none focus:border-primary`;
 
   const resetBooking = () => {
-    setPeople("1");
+    setHeadcount(1);
+    setDialCode(SOCIAL_GAMES_DEFAULT_DIAL_CODE);
     setPhone("");
     setSelectedSlotId(null);
     setFormStep(1);
@@ -514,41 +534,73 @@ export default function SocialGamesFlow() {
               </div>
             ) : null}
 
-            <SeatMap bookedCount={SOCIAL_GAMES_DEMO_BOOKED_SEATS} t={t} />
+            <SeatMap
+              bookedCount={SOCIAL_GAMES_DEMO_BOOKED_SEATS}
+              selectedOpenCount={headcount}
+              t={t}
+            />
 
-            <Field label={t("socialGames.field.people")} htmlFor="sg-people">
-              <input
-                id="sg-people"
-                type="number"
-                min={1}
-                max={REMAINING_OPEN}
-                inputMode="numeric"
-                value={people}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  if (raw === "") {
-                    setPeople("");
-                    return;
-                  }
-                  const n = Number.parseInt(raw, 10);
-                  if (!Number.isFinite(n)) return;
-                  setPeople(String(Math.min(Math.max(1, n), REMAINING_OPEN)));
-                }}
-                className={inputClass}
-                required
-              />
+            <Field label={t("socialGames.field.people")} htmlFor="sg-people-count">
+              <div
+                id="sg-people-count"
+                className="flex min-w-0 items-stretch border border-outline-variant/60 bg-surface"
+                role="group"
+                aria-label={t("socialGames.field.people")}
+              >
+                <button
+                  type="button"
+                  disabled={headcountAtMin}
+                  onClick={() => setHeadcount((n) => Math.max(1, n - 1))}
+                  className="flex w-14 shrink-0 items-center justify-center border-r border-outline-variant/60 text-on-surface transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+                  aria-label="-"
+                >
+                  <Minus className="size-5" aria-hidden />
+                </button>
+                <div
+                  className={`flex min-w-0 flex-1 items-center justify-center py-3 ${SG_BODY} font-normal text-on-surface`}
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  {headcount}
+                </div>
+                <button
+                  type="button"
+                  disabled={headcountAtMax}
+                  onClick={() => setHeadcount((n) => Math.min(REMAINING_OPEN, n + 1))}
+                  className="flex w-14 shrink-0 items-center justify-center border-l border-outline-variant/60 text-on-surface transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+                  aria-label="+"
+                >
+                  <Plus className="size-5" aria-hidden />
+                </button>
+              </div>
             </Field>
             <Field label={t("socialGames.field.phone")} htmlFor="sg-phone">
-              <input
-                id="sg-phone"
-                type="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder={t("socialGames.field.phonePlaceholder")}
-                className={inputClass}
-                required
-              />
+              <div className="flex min-w-0 gap-0">
+                <select
+                  id="sg-dial-code"
+                  className={`w-[5.5rem] shrink-0 border border-outline-variant/60 border-r-0 bg-surface px-2 py-3 ${SG_BODY} outline-none focus:border-primary`}
+                  value={dialCode}
+                  onChange={(e) => setDialCode(e.target.value)}
+                  autoComplete="tel-country-code"
+                  aria-label={t("socialGames.field.phone")}
+                >
+                  {SOCIAL_GAMES_PHONE_DIAL_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="sg-phone"
+                  type="tel"
+                  autoComplete="tel-national"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder={t("socialGames.field.phonePlaceholder")}
+                  className={`min-w-0 flex-1 ${inputClass}`}
+                  required
+                />
+              </div>
             </Field>
 
             <p className={`${SG_BODY} text-on-surface-variant`}>
