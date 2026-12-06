@@ -8,4 +8,8 @@ export const PHONE_DIAL_CODES = [
 
 export const DEFAULT_DIAL_CODE = "852";
 
+/** Social Games booking only: numeric option labels, default 853, order 853 → 852 → 86. */
+export const SOCIAL_GAMES_PHONE_DIAL_CODES = ["853", "852", "86"] as const;
+export const SOCIAL_GAMES_DEFAULT_DIAL_CODE = "853";
+
 export type DialCode = (typeof PHONE_DIAL_CODES)[number]["value"];
