@@ -243,7 +243,13 @@ export class SocialGamesService {
     const phone = filters.phone?.trim();
     if (!id && !phone) throw new BadRequestException("Provide order id or phone");
     const list = await this.searchBookings({ id, phone });
-    return list.map((b) => this.guestOrderPublic(b));
+    const sorted = [...list].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const out = [];
+    for (const b of sorted) {
+      const { remaining } = await this.seatsForSession(String(b.sessionId), b.id);
+      out.push({ ...this.guestOrderPublic(b), remainingSeats: remaining, createdAt: b.createdAt });
+    }
+    return out;
   }
 
   async adminUpdate(

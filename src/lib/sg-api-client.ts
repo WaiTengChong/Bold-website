@@ -62,6 +62,8 @@ export type SgGuestOrder = {
   partySize: number;
   bookingStatus: string;
   bookingStatusLabelZh: string;
+  remainingSeats?: number;
+  createdAt?: string;
 };
 
 export async function sgCreatePendingBooking(body: {

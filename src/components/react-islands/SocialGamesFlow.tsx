@@ -6,6 +6,15 @@ import { SOCIAL_GAMES_GALLERY, SOCIAL_GAMES_LANDING_VIDEO_OPTIONS, VIDEOS } from
 import { apiBaseUrl, apiEnabled } from "@/lib/api-client";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import { findSgBank, SG_BANK_OPTIONS, type SgBankId } from "@/lib/social-games-bank-transfer";
+import {
+  SG_MY_BOOKING_DEMO_PHONE_MULTI,
+  SG_MY_BOOKING_DEMO_PHONE_SUCCESS,
+  SG_MY_BOOKING_DEMO_PHONE_WAITING,
+  sgMyBookingDemoLookup,
+  sgMyBookingOrdersForDisplay,
+  sgMyBookingRecordFromGuestOrder,
+  type SgMyBookingRecord,
+} from "@/lib/social-games-my-booking-demo";
 import { sgCreatePendingBooking, sgLookupOrders, type SgGuestOrder } from "@/lib/sg-api-client";
 import { SG_BODY, SG_CTA, SG_LABEL } from "@/lib/social-games-ui-classes";
 import { withBase } from "@/lib/utils";
@@ -19,7 +28,7 @@ import {
 } from "@/lib/social-games-demo-slots";
 import { useLocale } from "@/lib/use-locale";
 
-type View = "landing" | "form" | "payment" | "success";
+type View = "landing" | "form" | "myBooking" | "payment" | "success";
 
 type ApiSessionRow = {
   id: string;
@@ -433,6 +442,10 @@ export default function SocialGamesFlow() {
   const [lookupResults, setLookupResults] = useState<SgGuestOrder[] | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [bookingStarted, setBookingStarted] = useState(false);
+  const [myBookingPhone, setMyBookingPhone] = useState("");
+  const [myBookingOrders, setMyBookingOrders] = useState<SgMyBookingRecord[] | null>(null);
+  const [myBookingNotFound, setMyBookingNotFound] = useState(false);
+  const [myBookingBusy, setMyBookingBusy] = useState(false);
 
   useEffect(() => {
     if (!apiEnabled()) return;
@@ -507,7 +520,29 @@ export default function SocialGamesFlow() {
     setTransferReminderOpen(false);
     setOrderId(null);
     setPaymentError(null);
+    setMyBookingPhone("");
+    setMyBookingOrders(null);
+    setMyBookingNotFound(false);
+    setMyBookingBusy(false);
   };
+
+  async function runMyBookingSearch() {
+    const digits = stripPhone(myBookingPhone);
+    if (!digits) return;
+    setMyBookingBusy(true);
+    setMyBookingNotFound(false);
+    setMyBookingOrders(null);
+    if (apiEnabled()) {
+      const rows = await sgLookupOrders({ phone: digits });
+      if (!rows?.length) setMyBookingNotFound(true);
+      else setMyBookingOrders(sgMyBookingOrdersForDisplay(rows.map(sgMyBookingRecordFromGuestOrder)));
+    } else {
+      const result = sgMyBookingDemoLookup(digits);
+      if (result.kind === "not_found") setMyBookingNotFound(true);
+      else setMyBookingOrders(sgMyBookingOrdersForDisplay(result.orders));
+    }
+    setMyBookingBusy(false);
+  }
 
   const selectedBank = findSgBank(selectedBankId);
 
@@ -561,6 +596,29 @@ export default function SocialGamesFlow() {
 
   if (view === "landing") {
     return <LandingView onBook={() => setView("form")} />;
+  }
+
+  if (view === "myBooking") {
+    return (
+      <MyBookingPage
+        t={t}
+        locale={locale}
+        inputClass={inputClass}
+        phone={myBookingPhone}
+        onPhoneChange={setMyBookingPhone}
+        busy={myBookingBusy}
+        notFound={myBookingNotFound}
+        orders={myBookingOrders}
+        onSearch={() => void runMyBookingSearch()}
+        onBack={() => {
+          setMyBookingPhone("");
+          setMyBookingOrders(null);
+          setMyBookingNotFound(false);
+          setView("form");
+          setBookingStarted(false);
+        }}
+      />
+    );
   }
 
   if (view === "success") {
@@ -696,12 +754,6 @@ export default function SocialGamesFlow() {
     );
   }
 
-  const openOrderLookup = () => {
-    setLookupResults(null);
-    setLookupPhone("");
-    setLookupOpen(true);
-  };
-
   return (
     <div className={SG_FORM_SHELL}>
       <header className="bold-page-header">
@@ -718,7 +770,16 @@ export default function SocialGamesFlow() {
             <button type="button" className={`w-full min-w-0 ${SG_CTA}`} onClick={() => setBookingStarted(true)}>
               {t("socialGames.form.bookAGame")}
             </button>
-            <button type="button" className={`w-full min-w-0 ${SG_CTA}`} onClick={openOrderLookup}>
+            <button
+              type="button"
+              className={`w-full min-w-0 ${SG_CTA}`}
+              onClick={() => {
+                setMyBookingPhone("");
+                setMyBookingOrders(null);
+                setMyBookingNotFound(false);
+                setView("myBooking");
+              }}
+            >
               {t("socialGames.form.myBooking")}
             </button>
           </div>
@@ -885,8 +946,195 @@ export default function SocialGamesFlow() {
           </form>
         )}
       </div>
-      {lookupModal}
     </div>
+  );
+}
+
+function MyBookingPage({
+  t,
+  locale,
+  inputClass,
+  phone,
+  onPhoneChange,
+  busy,
+  notFound,
+  orders,
+  onSearch,
+  onBack,
+}: {
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  locale: "en" | "zh";
+  inputClass: string;
+  phone: string;
+  onPhoneChange: (v: string) => void;
+  busy: boolean;
+  notFound: boolean;
+  orders: SgMyBookingRecord[] | null;
+  onSearch: () => void;
+  onBack: () => void;
+}) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const formatDate = (dateIso: string) =>
+    formatSlotDate({ id: "", dateIso, time24: "12:00" }, locale);
+  const formatTime = (time24: string) => formatSlotTime(time24, locale);
+
+  return (
+    <div className={SG_FORM_SHELL}>
+      <header className="bold-page-header">
+        <h1>{t("socialGames.myBooking.title")}</h1>
+      </header>
+      <div className="border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
+        <Field label={t("socialGames.myBooking.phone")} htmlFor="sg-my-booking-phone">
+          <input
+            id="sg-my-booking-phone"
+            type="tel"
+            autoComplete="tel-national"
+            className={inputClass}
+            value={phone}
+            onChange={(e) => onPhoneChange(e.target.value)}
+          />
+        </Field>
+        {!apiEnabled() ? (
+          <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>
+            {t("socialGames.myBooking.demoHint", {
+              success: SG_MY_BOOKING_DEMO_PHONE_SUCCESS,
+              waiting: SG_MY_BOOKING_DEMO_PHONE_WAITING,
+              multi: SG_MY_BOOKING_DEMO_PHONE_MULTI,
+              multiCount: 7,
+            })}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          disabled={busy || !stripPhone(phone)}
+          className={`mt-4 w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
+          onClick={onSearch}
+        >
+          {t("socialGames.myBooking.search")}
+        </button>
+
+        {notFound ? (
+          <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.myBooking.notFound")}</p>
+        ) : null}
+
+        {orders?.length ? (
+          <div className="mt-stack-md min-w-0">
+            <p className={`mb-3 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.myBooking.swipeHint")}</p>
+            <div
+              className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              role="list"
+            >
+              {orders.map((order) => (
+                <MyBookingOrderCard
+                  key={order.id}
+                  order={order}
+                  locale={locale}
+                  t={t}
+                  dateLabel={formatDate(order.dateIso)}
+                  timeLabel={formatTime(order.time24)}
+                  expanded={expandedId === order.id}
+                  onToggleExpand={() => setExpandedId((id) => (id === order.id ? null : order.id))}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          className={`mt-stack-md w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface`}
+          onClick={onBack}
+        >
+          {t("socialGames.myBooking.back")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MyBookingOrderCard({
+  order,
+  locale,
+  t,
+  dateLabel,
+  timeLabel,
+  expanded,
+  onToggleExpand,
+}: {
+  order: SgMyBookingRecord;
+  locale: "en" | "zh";
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  dateLabel: string;
+  timeLabel: string;
+  expanded: boolean;
+  onToggleExpand: () => void;
+}) {
+  const waiting = order.kind === "waiting";
+  return (
+    <article
+      role="listitem"
+      className={`flex w-[min(82vw,18rem)] shrink-0 snap-start overflow-hidden rounded-xl border-2 ${
+        waiting ? "border-amber-400/80 bg-amber-50/90" : "border-primary/40 bg-surface"
+      }`}
+    >
+      <div className="min-w-0 flex-1 p-3">
+        <div className="flex items-start gap-2">
+          {waiting ? (
+            <span
+              className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-300/80 text-amber-950`}
+              aria-hidden
+            >
+              <span className="text-lg leading-none">…</span>
+            </span>
+          ) : (
+            <span
+              className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"
+              aria-hidden
+            >
+              <Check className="size-4" />
+            </span>
+          )}
+          <div className={`min-w-0 flex-1 ${SG_BODY}`}>
+            {waiting ? (
+              <p className="text-xs font-normal leading-snug text-amber-950">
+                {t("socialGames.myBooking.waitingStatus")}
+              </p>
+            ) : (
+              <p className="text-xs font-normal uppercase tracking-wide text-primary">{locale === "zh" ? "已確認" : "Confirmed"}</p>
+            )}
+            <p className="mt-2 font-normal text-on-surface">{timeLabel}</p>
+            <p className="text-on-surface-variant">
+              {t("socialGames.field.people")}: {order.partySize}
+            </p>
+            <p className="text-on-surface-variant">
+              {t("socialGames.myBooking.remainingSeats")}: {order.remainingSeats}
+            </p>
+          </div>
+        </div>
+        {expanded ? (
+          <dl className={`mt-3 space-y-1 border-t border-outline-variant/30 pt-3 ${SG_BODY}`}>
+            <div className="flex justify-between gap-2">
+              <dt className="text-on-surface-variant">{t("socialGames.myBooking.orderId")}</dt>
+              <dd className="text-on-surface">{order.id}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-on-surface-variant">{t("socialGames.myBooking.date")}</dt>
+              <dd className="text-on-surface">{dateLabel}</dd>
+            </div>
+          </dl>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        className="flex w-11 shrink-0 items-center justify-center border-l border-outline-variant/40 bg-surface/80 text-on-surface transition-colors hover:bg-surface"
+        aria-expanded={expanded}
+        aria-label={expanded ? t("socialGames.myBooking.collapse") : t("socialGames.myBooking.expand")}
+        onClick={onToggleExpand}
+      >
+        <ChevronRight className={`size-5 transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden />
+      </button>
+    </article>
   );
 }
 
