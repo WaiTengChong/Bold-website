@@ -22,13 +22,13 @@ const PLACEHOLDER_LOCATION_KEY = "socialGames.placeholder.location" as const;
 
 const REMAINING_OPEN = socialGamesRemainingSeats();
 
-/** Form: full width + padding on mobile; ~50% centered on md+. */
+/** Form: full width + padding on mobile; ~70% centered on md+. */
 const SG_FORM_SHELL =
-  "mx-auto flex w-full min-w-0 flex-col px-margin-mobile pb-stack-xl pt-stack-md md:min-h-dvh md:w-1/2 md:max-w-[50vw] md:justify-center md:px-margin-desktop md:py-stack-lg";
+  "mx-auto flex w-full min-w-0 flex-col px-margin-mobile pb-stack-xl pt-stack-md md:min-h-dvh md:w-[70%] md:max-w-[70vw] md:justify-center md:px-margin-desktop md:py-stack-lg";
 
 /** Payment/success: same horizontal width as form so the flow does not jump. */
 const SG_FLOW_SHELL_NARROW =
-  "mx-auto w-full min-w-0 px-margin-mobile pb-stack-xl pt-stack-md md:w-1/2 md:max-w-[50vw] md:px-margin-desktop md:pt-stack-lg";
+  "mx-auto w-full min-w-0 px-margin-mobile pb-stack-xl pt-stack-md md:w-[70%] md:max-w-[70vw] md:px-margin-desktop md:pt-stack-lg";
 
 const SG_CTA =
   "sg-cta bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary";
@@ -221,7 +221,8 @@ function LandingView({ onBook }: { onBook: () => void }) {
           onClick={onBook}
           className="sg-landing-cta sg-cta sg-font-heading inline-flex max-w-full shrink-0 items-center justify-center px-8 py-3.5 text-center text-[26px] leading-none text-on-primary whitespace-nowrap md:px-14 md:py-4 md:text-[32px]"
         >
-          Book Social Games
+          <span>Book Social Games</span>
+          <span className="ml-2 inline-block font-bold text-[30px] leading-none md:text-[36px]">→</span>
         </button>
       </div>
     </section>
