@@ -432,6 +432,7 @@ export default function SocialGamesFlow() {
   const [lookupPhone, setLookupPhone] = useState("");
   const [lookupResults, setLookupResults] = useState<SgGuestOrder[] | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
+  const [bookingStarted, setBookingStarted] = useState(false);
 
   useEffect(() => {
     if (!apiEnabled()) return;
@@ -500,6 +501,7 @@ export default function SocialGamesFlow() {
     setPhone("");
     setSelectedSlotId(null);
     setFormStep(1);
+    setBookingStarted(false);
     setSelectedBankId(null);
     setBankDetailsOpen(false);
     setTransferReminderOpen(false);
@@ -694,33 +696,34 @@ export default function SocialGamesFlow() {
     );
   }
 
+  const openOrderLookup = () => {
+    setLookupResults(null);
+    setLookupPhone("");
+    setLookupOpen(true);
+  };
+
   return (
     <div className={SG_FORM_SHELL}>
-      <div className="relative">
-        <button
-          type="button"
-          className={`absolute right-0 top-0 z-10 border border-outline-variant/60 bg-surface px-3 py-2 ${SG_BODY} text-primary`}
-          onClick={() => {
-            setLookupResults(null);
-            setLookupPhone("");
-            setLookupOpen(true);
-          }}
-        >
-          {t("socialGames.form.lookupCta")}
-        </button>
-        <header className="bold-page-header pr-[7.5rem]">
-          <h1>{t("socialGames.form.title")}</h1>
-          <p>{t("socialGames.form.subtitle")}</p>
-        </header>
-      </div>
+      <header className="bold-page-header">
+        <h1>{t("socialGames.form.title")}</h1>
+        <p>{t("socialGames.form.subtitle")}</p>
+      </header>
 
       <div className="border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
         <SocialGamesGallery t={t} />
         <VenueBlock t={t} />
 
-        {formStep === 1 ? (
+        {!bookingStarted ? (
+          <div className="mt-stack-md flex min-w-0 flex-col gap-3">
+            <button type="button" className={`w-full min-w-0 ${SG_CTA}`} onClick={() => setBookingStarted(true)}>
+              {t("socialGames.form.bookAGame")}
+            </button>
+            <button type="button" className={`w-full min-w-0 ${SG_CTA}`} onClick={openOrderLookup}>
+              {t("socialGames.form.myBooking")}
+            </button>
+          </div>
+        ) : formStep === 1 ? (
           <div className="mt-stack-md min-w-0">
-            <p className={`mb-4 ${SG_LABEL}`}>{t("socialGames.form.step1Hint")}</p>
             <div className="space-y-2" role="radiogroup" aria-label={t("socialGames.form.step1Hint")}>
               {sessionRows.map((slot) => {
                 const selected = selectedSlotId === slot.id;
