@@ -90,6 +90,16 @@ export class SocialGamesAdminController {
     return this.sg.todayBookings();
   }
 
+  @Get("bookings/approve")
+  approveQueue() {
+    return this.sg.bookingsForApprove();
+  }
+
+  @Get("bookings/paid")
+  paidBookings() {
+    return this.sg.bookingsForPaid();
+  }
+
   @Post("bookings")
   create(@Req() req: Request & { user: JwtPayload }, @Body() body: Parameters<SocialGamesService["adminCreate"]>[1]) {
     return this.sg.adminCreate(this.actor(req), body);

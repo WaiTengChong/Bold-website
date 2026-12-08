@@ -1,6 +1,20 @@
 /** In-memory sample data for the static Social Games admin demo (no API / Postgres). */
 
-export type SgDemoDashboard = { todayBookings: number; upcomingBookings: number; userCount: number };
+export type SgDemoNextSessionPlayer = { guestName: string; dialCode: string; phone: string };
+
+export type SgDemoNextSession = {
+  sessionId: string;
+  date: string;
+  time: string;
+  players: SgDemoNextSessionPlayer[];
+};
+
+export type SgDemoDashboard = {
+  todayBookings: number;
+  upcomingBookings: number;
+  userCount: number;
+  nextSessions: SgDemoNextSession[];
+};
 
 export type SgDemoBooking = {
   id: string;
@@ -209,11 +223,58 @@ export function sgDemoPendingBookingsToday(): SgDemoBooking[] {
 export function sgDemoDashboard(): SgDemoDashboard {
   const today = bookings.filter((b) => b.date === DEMO_TODAY).length;
   const upcoming = bookings.filter((b) => b.date > DEMO_TODAY && b.bookingStatus !== "cancelled").length;
-  return { todayBookings: today, upcomingBookings: upcoming, userCount: guests.length };
+  return {
+    todayBookings: today,
+    upcomingBookings: upcoming,
+    userCount: guests.length,
+    nextSessions: sgDemoNextSessions(),
+  };
+}
+
+export function sgDemoNextSessions(): SgDemoNextSession[] {
+  const active = bookings.filter((b) => b.bookingStatus !== "cancelled");
+  const sessionKeys = new Set<string>();
+  for (const s of sessions) {
+    if (s.date >= DEMO_TODAY) sessionKeys.add(s.id);
+  }
+  for (const b of active) {
+    if (b.date >= DEMO_TODAY) sessionKeys.add(b.sessionId);
+  }
+  const ordered = [...sessionKeys]
+    .map((id) => {
+      const s = sessions.find((x) => x.id === id);
+      const b0 = active.find((b) => b.sessionId === id);
+      return {
+        sessionId: id,
+        date: s?.date ?? b0?.date ?? id.slice(0, 10),
+        time: s?.time ?? b0?.time ?? "00:00",
+      };
+    })
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  return ordered.map(({ sessionId, date, time }) => ({
+    sessionId,
+    date,
+    time,
+    players: active
+      .filter((b) => b.sessionId === sessionId)
+      .map((b) => ({ guestName: b.guestName, dialCode: b.dialCode, phone: b.phone })),
+  }));
 }
 
 export function sgDemoBookingsToday(): SgDemoBooking[] {
   return bookings.filter((b) => b.date === DEMO_TODAY);
+}
+
+export function sgDemoBookingsApprove(): SgDemoBooking[] {
+  return bookings
+    .filter((b) => b.bookingStatus === "pending_payment")
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+}
+
+export function sgDemoBookingsPaid(): SgDemoBooking[] {
+  return bookings
+    .filter((b) => b.bookingStatus === "paid" || b.bookingStatus === "checked_in")
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }
 
 export function sgDemoSearchBookings(q: { phone?: string; name?: string; date?: string; id?: string }): SgDemoBooking[] {

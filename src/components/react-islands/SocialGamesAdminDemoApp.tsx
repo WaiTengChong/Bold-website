@@ -4,7 +4,8 @@ import { clearSgAdminDemoSession, isSgAdminDemoLoggedIn } from "@/lib/sg-admin-d
 import {
   sgDemoAddSession,
   sgDemoAudit,
-  sgDemoBookingsToday,
+  sgDemoBookingsApprove,
+  sgDemoBookingsPaid,
   sgDemoContentDraft,
   sgDemoDashboard,
   sgDemoGuests,
@@ -20,6 +21,12 @@ import {
   type SgDemoSession,
 } from "@/lib/sg-admin-demo-data";
 import { SocialGamesAdminShell } from "@/components/react-islands/SocialGamesAdminShell";
+import {
+  SocialGamesAdminBookingsSearch,
+  SocialGamesAdminBookingsTabs,
+  type SgAdminBookingTab,
+} from "@/components/react-islands/SocialGamesAdminBookingsSection";
+import { SocialGamesAdminNextSessions } from "@/components/react-islands/SocialGamesAdminNextSessions";
 import { SocialGamesDemoPaymentBoard } from "@/components/react-islands/SocialGamesDemoPaymentBoard";
 import {
   SG_BODY,
@@ -45,6 +52,8 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
   const [dash, setDash] = useState<SgDemoDashboard | null>(null);
   const [bookings, setBookings] = useState<SgDemoBooking[]>([]);
   const [sessions, setSessions] = useState<SgDemoSession[]>([]);
+  const [bookingTab, setBookingTab] = useState<SgAdminBookingTab>("approve");
+  const [searchActive, setSearchActive] = useState(false);
   const [searchQ, setSearchQ] = useState({ phone: "", name: "", date: "", id: "" });
   const [sessionForm, setSessionForm] = useState({ id: "", date: "", time: "19:00", capacity: 8 });
   const [contentDraft, setContentDraft] = useState("");
@@ -64,7 +73,11 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
 
   function refresh(v: SgViewId) {
     if (v === "dashboard") setDash(sgDemoDashboard());
-    if (v === "bookings") setBookings(sgDemoBookingsToday());
+    if (v === "bookings") {
+      setSearchActive(false);
+      setBookingTab("approve");
+      setBookings(sgDemoBookingsApprove());
+    }
     if (v === "slots") setSessions(sgDemoSessions());
     if (v === "content") setContentDraft(JSON.stringify(sgDemoContentDraft(), null, 2));
     if (v === "members") setGuests(sgDemoGuests(""));
@@ -87,45 +100,56 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
       {msg ? <p className={`mb-stack-md ${SG_BODY} text-primary`}>{msg}</p> : null}
 
       {view === "dashboard" && dash ? (
-        <div className="grid gap-stack-md sm:grid-cols-3">
-          <Kpi label="Today's bookings" value={dash.todayBookings} />
-          <Kpi label="Upcoming" value={dash.upcomingBookings} />
-          <Kpi label="Guests" value={dash.userCount} />
+        <div className="space-y-stack-md">
+          <div className="grid gap-stack-md sm:grid-cols-3">
+            <Kpi label="Today's bookings" value={dash.todayBookings} />
+            <Kpi label="Upcoming" value={dash.upcomingBookings} />
+            <Kpi label="Guests" value={dash.userCount} />
+          </div>
+          <SocialGamesAdminNextSessions sessions={dash.nextSessions} />
         </div>
       ) : null}
 
       {view === "bookings" ? (
         <div className="space-y-stack-md">
-          <SgPanel>
-            <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Search</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <SgField label="Phone">
-                <input className={SG_INPUT} placeholder="Phone" value={searchQ.phone} onChange={(e) => setSearchQ((s) => ({ ...s, phone: e.target.value }))} />
-              </SgField>
-              <SgField label="Name">
-                <input className={SG_INPUT} placeholder="Name" value={searchQ.name} onChange={(e) => setSearchQ((s) => ({ ...s, name: e.target.value }))} />
-              </SgField>
-              <SgField label="Date">
-                <input type="date" className={SG_INPUT} value={searchQ.date} onChange={(e) => setSearchQ((s) => ({ ...s, date: e.target.value }))} />
-              </SgField>
-              <SgField label="ID">
-                <input className={SG_INPUT} placeholder="Order id" value={searchQ.id} onChange={(e) => setSearchQ((s) => ({ ...s, id: e.target.value }))} />
-              </SgField>
-            </div>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <button type="button" className={`w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`} onClick={() => setBookings(sgDemoSearchBookings(searchQ))}>
-                Search
-              </button>
-              <button type="button" className={`w-full sm:w-auto ${SG_CTA_OUTLINE} ${SG_TOUCH}`} onClick={() => setBookings(sgDemoBookingsToday())}>
-                Today
-              </button>
-            </div>
-          </SgPanel>
+          <SocialGamesAdminBookingsTabs
+            tab={bookingTab}
+            onTab={(t) => {
+              setSearchActive(false);
+              setBookingTab(t);
+              setBookings(t === "approve" ? sgDemoBookingsApprove() : sgDemoBookingsPaid());
+            }}
+          />
+          <SocialGamesAdminBookingsSearch
+            searchQ={searchQ}
+            onSearchQ={setSearchQ}
+            onRunSearch={() => {
+              setSearchActive(true);
+              setBookings(sgDemoSearchBookings(searchQ));
+            }}
+            onClearSearch={() => {
+              setSearchActive(false);
+              setBookings(bookingTab === "approve" ? sgDemoBookingsApprove() : sgDemoBookingsPaid());
+            }}
+          />
           <SgPanel>
             <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Payment confirmation</h2>
             <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>Demo display for bank-transfer 確認收款 walkthrough</p>
             <div className="mt-4">
-              <SocialGamesDemoPaymentBoard bookings={bookings} onChange={() => setBookings(sgDemoBookingsToday())} onMessage={setMsg} />
+              <SocialGamesDemoPaymentBoard
+                bookings={bookings}
+                showConfirm={searchActive || bookingTab === "approve"}
+                onChange={() => {
+                  setBookings(
+                    searchActive
+                      ? sgDemoSearchBookings(searchQ)
+                      : bookingTab === "approve"
+                        ? sgDemoBookingsApprove()
+                        : sgDemoBookingsPaid(),
+                  );
+                }}
+                onMessage={setMsg}
+              />
             </div>
           </SgPanel>
         </div>
@@ -335,15 +359,6 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
 
 function SgPanel({ children }: { children: ReactNode }) {
   return <section className={SG_PANEL}>{children}</section>;
-}
-
-function SgField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block min-w-0">
-      <span className={`mb-2 block ${SG_LABEL}`}>{label}</span>
-      {children}
-    </label>
-  );
 }
 
 function Kpi({ label, value }: { label: string; value: number }) {

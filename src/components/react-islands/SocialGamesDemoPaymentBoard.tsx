@@ -17,10 +17,12 @@ function formatOccupancy(booked: number, capacity: number, remaining: number): s
 
 export function SocialGamesDemoPaymentBoard({
   bookings,
+  showConfirm = true,
   onChange,
   onMessage,
 }: {
   bookings: SgDemoBooking[];
+  showConfirm?: boolean;
   onChange: () => void;
   onMessage: (text: string | null) => void;
 }) {
@@ -59,7 +61,7 @@ export function SocialGamesDemoPaymentBoard({
               <p className={`mt-3 inline-block border border-outline-variant/50 px-2 py-1 text-label-sm uppercase tracking-wide text-on-surface-variant`}>
                 {pending ? "待付款" : b.bookingStatus}
               </p>
-              {pending ? (
+              {showConfirm && pending ? (
                 <button
                   type="button"
                   className={`mt-4 w-full ${SG_CTA} ${SG_TOUCH}`}
