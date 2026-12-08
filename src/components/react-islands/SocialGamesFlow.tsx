@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
-import { Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Volume2, VolumeX } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Users, Volume2, VolumeX } from "lucide-react";
 import { SOCIAL_GAMES_DEFAULT_DIAL_CODE, SOCIAL_GAMES_PHONE_DIAL_CODES } from "@/lib/phone-codes";
 import { SOCIAL_GAMES_GALLERY, VIDEOS } from "@/lib/photos";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
@@ -61,6 +61,11 @@ function formatSlotTime(time24: string, locale: "en" | "zh"): string {
   d.setHours(h, m, 0, 0);
   const tag = locale === "zh" ? "zh-Hant" : "en";
   return new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+/** Locked display format per Cut 2026-12-08 — spaces inside parentheses. */
+function formatSlotOccupancy(booked: number, capacity: number): string {
+  return `( ${booked}/${capacity} )`;
 }
 
 function applyVideoMuted(el: HTMLVideoElement, muted: boolean): void {
@@ -487,6 +492,9 @@ export default function SocialGamesFlow() {
                 const selected = selectedSlotId === slot.id;
                 const dateLabel = formatSlotDate(slot, locale);
                 const timeLabel = formatSlotTime(slot.time24, locale);
+                const slotBooked = SOCIAL_GAMES_DEMO_BOOKED_SEATS;
+                const slotCapacity = SOCIAL_GAMES_SESSION_CAPACITY;
+                const occupancyVisible = formatSlotOccupancy(slotBooked, slotCapacity);
                 return (
                   <label
                     key={slot.id}
@@ -494,7 +502,19 @@ export default function SocialGamesFlow() {
                   >
                     <span className={`min-w-0 ${SG_BODY}`}>
                       <span className="block font-normal text-on-surface">{dateLabel}</span>
-                      <span className="text-on-surface-variant">{timeLabel}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 text-on-surface-variant">
+                        <span>{timeLabel}</span>
+                        <span
+                          className="inline-flex items-center gap-1"
+                          aria-label={t("socialGames.form.slotOccupancy", {
+                            booked: slotBooked,
+                            capacity: slotCapacity,
+                          })}
+                        >
+                          <Users className="size-4 shrink-0 text-on-surface-variant" aria-hidden />
+                          <span>{occupancyVisible}</span>
+                        </span>
+                      </span>
                     </span>
                     <input
                       type="radio"
