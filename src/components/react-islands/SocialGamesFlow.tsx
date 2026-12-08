@@ -825,14 +825,23 @@ export default function SocialGamesFlow() {
                 );
               })}
             </div>
-            <button
-              type="button"
-              disabled={!selectedSlotId}
-              onClick={() => setFormStep(2)}
-              className={`mt-stack-md w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
-            >
-              {t("socialGames.form.next")}
-            </button>
+            <div className="mt-stack-md flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setBookingStarted(false)}
+                className="w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface sm:flex-1"
+              >
+                {t("socialGames.form.back")}
+              </button>
+              <button
+                type="button"
+                disabled={!selectedSlotId}
+                onClick={() => setFormStep(2)}
+                className={`w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-1 ${SG_CTA}`}
+              >
+                {t("socialGames.form.next")}
+              </button>
+            </div>
           </div>
         ) : (
           <form
