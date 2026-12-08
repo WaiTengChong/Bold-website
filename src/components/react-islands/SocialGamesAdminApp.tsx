@@ -12,9 +12,21 @@ import {
   SG_TOUCH,
 } from "@/lib/social-games-ui-classes";
 import { SocialGamesAdminShell } from "@/components/react-islands/SocialGamesAdminShell";
+import {
+  SocialGamesAdminApiBookingsTable,
+  SocialGamesAdminBookingsSearch,
+  SocialGamesAdminBookingsTabs,
+  type SgAdminBookingTab,
+} from "@/components/react-islands/SocialGamesAdminBookingsSection";
+import { SocialGamesAdminNextSessions, type SgNextSession } from "@/components/react-islands/SocialGamesAdminNextSessions";
 import { withBase } from "@/lib/utils";
 
-type Dashboard = { todayBookings: number; upcomingBookings: number; userCount: number };
+type Dashboard = {
+  todayBookings: number;
+  upcomingBookings: number;
+  userCount: number;
+  nextSessions: SgNextSession[];
+};
 type SgBooking = {
   id: string;
   date: string;
@@ -43,7 +55,9 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
   const [sessions, setSessions] = useState<
     { id: string; date: string; time: string; capacity: number; booked: number; closed: boolean }[]
   >([]);
+  const [bookingTab, setBookingTab] = useState<SgAdminBookingTab>("approve");
   const [searchQ, setSearchQ] = useState({ phone: "", name: "", date: "", id: "" });
+  const [searchActive, setSearchActive] = useState(false);
   const [sessionForm, setSessionForm] = useState({ id: "", date: "", time: "19:00", capacity: 8 });
   const [contentDraft, setContentDraft] = useState("");
   const [guests, setGuests] = useState<{ displayName: string; dialCode: string; phone: string }[]>([]);
@@ -66,7 +80,11 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
 
   async function load(v: SgViewId) {
     if (v === "dashboard") setDash(await sgAdminApiFetch("/social-games/admin/dashboard"));
-    if (v === "bookings") setBookings(await sgAdminApiFetch("/social-games/admin/bookings/today"));
+    if (v === "bookings") {
+      setSearchActive(false);
+      setBookingTab("approve");
+      setBookings(await fetchBookingsForTab("approve"));
+    }
     if (v === "slots") setSessions(await sgAdminApiFetch("/social-games/admin/sessions"));
     if (v === "content") {
       const draft = await sgAdminApiFetch<Record<string, unknown>>("/social-games/admin/content/draft");
@@ -75,11 +93,17 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
     if (v === "audit") setAudit(await sgAdminApiFetch("/social-games/admin/audit"));
   }
 
+  async function loadBookingsTab(tab: SgAdminBookingTab) {
+    setSearchActive(false);
+    setBookingTab(tab);
+    setBookings(await fetchBookingsForTab(tab));
+  }
+
   async function confirmPayment(bookingId: string) {
     setMsg(null);
     try {
       await sgAdminApiFetch(`/social-games/admin/bookings/${bookingId}/confirm-payment`, { method: "POST" });
-      setBookings(await refreshBookingsAfterConfirm(searchQ, () => sgAdminApiFetch("/social-games/admin/bookings/today")));
+      setBookings(await refreshBookingsList(searchActive, searchQ, bookingTab));
     } catch (e) {
       const text = e instanceof Error ? e.message : "Confirm failed";
       setMsg(text.includes("位置不足") ? `${text} — 請聯絡客人` : text);
@@ -113,111 +137,43 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
       ) : null}
 
       {view === "dashboard" && dash ? (
-        <div className="grid gap-stack-md sm:grid-cols-3">
-          <Kpi label="Today's bookings" value={dash.todayBookings} />
-          <Kpi label="Upcoming" value={dash.upcomingBookings} />
-          <Kpi label="Guests" value={dash.userCount} />
+        <div className="space-y-stack-md">
+          <div className="grid gap-stack-md sm:grid-cols-3">
+            <Kpi label="Today's bookings" value={dash.todayBookings} />
+            <Kpi label="Upcoming" value={dash.upcomingBookings} />
+            <Kpi label="Guests" value={dash.userCount} />
+          </div>
+          <SocialGamesAdminNextSessions sessions={dash.nextSessions ?? []} />
         </div>
       ) : null}
 
       {view === "bookings" ? (
         <div className="space-y-stack-md">
-          <SgPanel>
-            <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Search</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <SgField label="Phone">
-                <input className={SG_INPUT} placeholder="Phone" value={searchQ.phone} onChange={(e) => setSearchQ((s) => ({ ...s, phone: e.target.value }))} />
-              </SgField>
-              <SgField label="Name">
-                <input className={SG_INPUT} placeholder="Name" value={searchQ.name} onChange={(e) => setSearchQ((s) => ({ ...s, name: e.target.value }))} />
-              </SgField>
-              <SgField label="Date">
-                <input type="date" className={SG_INPUT} value={searchQ.date} onChange={(e) => setSearchQ((s) => ({ ...s, date: e.target.value }))} />
-              </SgField>
-              <SgField label="ID">
-                <input className={SG_INPUT} placeholder="Order id" value={searchQ.id} onChange={(e) => setSearchQ((s) => ({ ...s, id: e.target.value }))} />
-              </SgField>
-            </div>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <button
-                type="button"
-                className={`w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`}
-                onClick={async () => {
-                  const q = new URLSearchParams(searchQ as Record<string, string>);
-                  setBookings(await sgAdminApiFetch(`/social-games/admin/bookings/search?${q}`));
-                }}
-              >
-                Search
-              </button>
-              <button type="button" className={`w-full sm:w-auto ${SG_CTA_OUTLINE} ${SG_TOUCH}`} onClick={() => void load("bookings")}>
-                Today
-              </button>
-            </div>
-          </SgPanel>
+          <SocialGamesAdminBookingsTabs
+            tab={bookingTab}
+            onTab={(t) => {
+              void loadBookingsTab(t);
+            }}
+          />
+          <SocialGamesAdminBookingsSearch
+            searchQ={searchQ}
+            onSearchQ={setSearchQ}
+            onRunSearch={async () => {
+              const q = new URLSearchParams(searchQ as Record<string, string>);
+              setSearchActive(true);
+              setBookings(await sgAdminApiFetch(`/social-games/admin/bookings/search?${q}`));
+            }}
+            onClearSearch={() => {
+              void loadBookingsTab(bookingTab);
+            }}
+          />
           <SgPanel>
             <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Bookings</h2>
-            <ul className={`mt-4 space-y-3 md:hidden ${SG_BODY}`}>
-              {bookings.map((b) => (
-                <li key={b.id} className="border border-outline-variant/40 bg-surface p-4">
-                  <p className="break-all text-on-surface">{b.id}</p>
-                  <p className="mt-1 text-on-surface-variant">
-                    {b.date} · {b.time}
-                  </p>
-                  <p className="mt-1 text-on-surface">
-                    {b.guestName} (+{b.dialCode} {b.phone})
-                  </p>
-                  <p className="mt-1 text-on-surface-variant">
-                    {b.partySize} seats ·{" "}
-                    <span className="text-on-surface">{b.bookingStatus === "pending_payment" ? "待付款" : b.bookingStatus}</span>
-                  </p>
-                  {b.bookingStatus === "pending_payment" ? (
-                    <button type="button" className={`mt-3 w-full ${SG_CTA} ${SG_TOUCH}`} onClick={() => void confirmPayment(b.id)}>
-                      確認收款
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 hidden overflow-x-auto md:block">
-              <table className={`w-full min-w-[36rem] border-collapse text-left ${SG_BODY}`}>
-                <thead>
-                  <tr className="border-b border-outline-variant/50">
-                    <th className={`py-3 pr-4 ${SG_LABEL}`}>ID</th>
-                    <th className={`py-3 pr-4 ${SG_LABEL}`}>Date</th>
-                    <th className={`py-3 pr-4 ${SG_LABEL}`}>Guest</th>
-                    <th className={`py-3 pr-4 ${SG_LABEL}`}>Seats</th>
-                    <th className={`py-3 pr-4 ${SG_LABEL}`}>Status</th>
-                    <th className={`py-3 ${SG_LABEL}`} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {bookings.map((b) => (
-                    <tr key={b.id} className="border-b border-outline-variant/30">
-                      <td className="py-3 pr-4 text-on-surface">{b.id}</td>
-                      <td className="py-3 pr-4 text-on-surface">
-                        {b.date} {b.time}
-                      </td>
-                      <td className="py-3 pr-4 text-on-surface">
-                        {b.guestName} (+{b.dialCode} {b.phone})
-                      </td>
-                      <td className="py-3 pr-4 text-on-surface">{b.partySize}</td>
-                      <td className="py-3 pr-4">
-                        <span className="inline-block border border-outline-variant/50 bg-surface px-2 py-1 text-label-sm uppercase tracking-wide text-on-surface-variant">
-                          {b.bookingStatus === "pending_payment" ? "待付款" : b.bookingStatus}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        {b.bookingStatus === "pending_payment" ? (
-                          <button type="button" className={`${SG_CTA} ${SG_TOUCH}`} onClick={() => void confirmPayment(b.id)}>
-                            確認收款
-                          </button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SocialGamesAdminApiBookingsTable
+              bookings={bookings}
+              tab={searchActive ? "approve" : bookingTab}
+              onConfirmPayment={(id) => void confirmPayment(id)}
+            />
           </SgPanel>
         </div>
       ) : null}
@@ -441,16 +397,20 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
   );
 }
 
-async function refreshBookingsAfterConfirm(
+async function fetchBookingsForTab(tab: SgAdminBookingTab): Promise<SgBooking[]> {
+  return sgAdminApiFetch(tab === "approve" ? "/social-games/admin/bookings/approve" : "/social-games/admin/bookings/paid");
+}
+
+async function refreshBookingsList(
+  searchActive: boolean,
   searchQ: { phone: string; name: string; date: string; id: string },
-  loadToday: () => Promise<SgBooking[]>,
-) {
-  const hasFilter = Boolean(searchQ.phone || searchQ.name || searchQ.date || searchQ.id);
-  if (hasFilter) {
+  tab: SgAdminBookingTab,
+): Promise<SgBooking[]> {
+  if (searchActive) {
     const q = new URLSearchParams(searchQ as Record<string, string>);
-    return sgAdminApiFetch<SgBooking[]>(`/social-games/admin/bookings/search?${q}`);
+    return sgAdminApiFetch(`/social-games/admin/bookings/search?${q}`);
   }
-  return loadToday();
+  return fetchBookingsForTab(tab);
 }
 
 function SgPanel({ children }: { children: ReactNode }) {

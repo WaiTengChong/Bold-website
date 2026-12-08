@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { AuditService } from "../audit/audit.service";
-import { shanghaiTodayIso } from "../common/shanghai-date";
+import { shanghaiTodayIso, shanghaiTomorrowIso } from "../common/shanghai-date";
 import { DbService } from "../db/db.service";
 
 const BOOKING_STATUSES = ["pending_payment", "paid", "cancelled", "no_show", "checked_in"] as const;
@@ -55,11 +55,58 @@ export class SocialGamesService {
       [today],
     );
     const row = counts.rows[0];
+    const nextSessions = await this.nextSessionsWithPlayers(today, shanghaiTomorrowIso());
     return {
       todayBookings: Number(row?.today_bookings ?? 0),
       upcomingBookings: Number(row?.upcoming ?? 0),
       userCount: Number(row?.users ?? 0),
+      nextSessions,
     };
+  }
+
+  async nextSessionsWithPlayers(todayIso: string, throughIso: string) {
+    const { rows } = await this.db.query<{
+      session_id: string;
+      session_date: Date;
+      session_time: string;
+      guest_name: string | null;
+      dial_code: string | null;
+      phone: string | null;
+    }>(
+      `SELECT s.id AS session_id, s.session_date, s.session_time,
+              b.guest_name, b.dial_code, b.phone
+       FROM sg_sessions s
+       LEFT JOIN sg_bookings b
+         ON b.session_id = s.id AND b.booking_status <> 'cancelled'
+       WHERE s.session_date >= $1::date AND s.session_date <= $2::date
+       ORDER BY s.session_date, s.session_time, b.guest_name NULLS LAST
+       LIMIT 500`,
+      [todayIso, throughIso],
+    );
+    const byId = new Map<
+      string,
+      { sessionId: string; date: string; time: string; players: { guestName: string; dialCode: string; phone: string }[] }
+    >();
+    for (const r of rows) {
+      let slot = byId.get(r.session_id);
+      if (!slot) {
+        slot = {
+          sessionId: r.session_id,
+          date: this.dateIso(r.session_date),
+          time: r.session_time,
+          players: [],
+        };
+        byId.set(r.session_id, slot);
+      }
+      if (r.guest_name && r.dial_code && r.phone) {
+        slot.players.push({
+          guestName: r.guest_name,
+          dialCode: r.dial_code,
+          phone: r.phone,
+        });
+      }
+    }
+    return [...byId.values()];
   }
 
   async searchBookings(filters: {
@@ -103,6 +150,27 @@ export class SocialGamesService {
   async todayBookings() {
     const today = shanghaiTodayIso();
     return this.searchBookings({ date: today });
+  }
+
+  async bookingsForApprove() {
+    return this.bookingsByStatuses(["pending_payment"]);
+  }
+
+  async bookingsForPaid() {
+    return this.bookingsByStatuses(["paid", "checked_in"]);
+  }
+
+  private async bookingsByStatuses(statuses: string[]) {
+    const { rows } = await this.db.query(
+      `SELECT b.*, s.session_date, s.session_time, s.capacity
+       FROM sg_bookings b
+       JOIN sg_sessions s ON s.id = b.session_id
+       WHERE b.booking_status = ANY($1::text[])
+       ORDER BY s.session_date, s.session_time, b.created_at
+       LIMIT 200`,
+      [statuses],
+    );
+    return rows.map((r) => this.bookingPublic(r));
   }
 
   remainingSeats(sessionId: string, excludeBookingId?: string) {
