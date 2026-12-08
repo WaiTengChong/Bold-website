@@ -33,7 +33,20 @@ export const SOCIAL_GAMES_GALLERY: GalleryImage[] = [
 export const VIDEOS = {
   socialGamesLanding: withBase("/videos/social-games-landing.mp4"),
   socialGamesLandingPoster: withBase("/videos/social-games-landing-poster.jpg"),
+  socialGamesLanding1080AudioRemoved: withBase("/videos/social-games-landing-1080-audio-removed.mp4"),
+  socialGamesLanding1080Crf28Noaudio: withBase("/videos/social-games-landing-1080-crf28-noaudio.mp4"),
+  socialGamesLanding1080Crf32Noaudio: withBase("/videos/social-games-landing-1080-crf32-noaudio.mp4"),
+  socialGamesLanding720: withBase("/videos/social-games-landing-720.mp4"),
 } as const;
+
+/** Desktop review switch on Social Games landing — default is still VIDEOS.socialGamesLanding. */
+export const SOCIAL_GAMES_LANDING_VIDEO_OPTIONS = [
+  { src: VIDEOS.socialGamesLanding, label: "1080p · original · audio · 7.73 MB" },
+  { src: VIDEOS.socialGamesLanding1080AudioRemoved, label: "1080p · audio stripped (copy) · 7.51 MB" },
+  { src: VIDEOS.socialGamesLanding1080Crf28Noaudio, label: "1080p · CRF 28 · no audio · 5.79 MB" },
+  { src: VIDEOS.socialGamesLanding1080Crf32Noaudio, label: "1080p · CRF 32 · no audio · 3.77 MB" },
+  { src: VIDEOS.socialGamesLanding720, label: "720p · audio · 2.05 MB" },
+] as const;
 
 export type GalleryImage = {
   src: string;

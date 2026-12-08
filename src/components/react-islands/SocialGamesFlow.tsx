@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Users, Volume2, VolumeX } from "lucide-react";
 import { SOCIAL_GAMES_DEFAULT_DIAL_CODE, SOCIAL_GAMES_PHONE_DIAL_CODES } from "@/lib/phone-codes";
-import { SOCIAL_GAMES_GALLERY, VIDEOS } from "@/lib/photos";
+import { SOCIAL_GAMES_GALLERY, SOCIAL_GAMES_LANDING_VIDEO_OPTIONS, VIDEOS } from "@/lib/photos";
 import { apiBaseUrl, apiEnabled } from "@/lib/api-client";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import {
@@ -139,7 +139,7 @@ function bindLandingVideoAutoplay(el: HTMLVideoElement, muted: boolean): () => v
   };
 }
 
-function LandingBackgroundVideo({ muted }: { muted: boolean }) {
+function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const mutedRef = useRef(muted);
   const [framePainted, setFramePainted] = useState(false);
@@ -149,13 +149,14 @@ function LandingBackgroundVideo({ muted }: { muted: boolean }) {
     const el = videoRef.current;
     if (!el) return;
     setFramePainted(false);
+    el.load();
     const cleanupPainted = bindVideoFramePainted(el, () => setFramePainted(true));
     const cleanupAutoplay = bindLandingVideoAutoplay(el, mutedRef.current);
     return () => {
       cleanupPainted();
       cleanupAutoplay();
     };
-  }, []);
+  }, [src]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -177,7 +178,7 @@ function LandingBackgroundVideo({ muted }: { muted: boolean }) {
       />
       <video
         ref={videoRef}
-        src={VIDEOS.socialGamesLanding}
+        src={src}
         poster={VIDEOS.socialGamesLandingPoster}
         autoPlay
         loop
@@ -197,13 +198,31 @@ function LandingBackgroundVideo({ muted }: { muted: boolean }) {
 
 function LandingView({ onBook }: { onBook: () => void }) {
   const [soundMuted, setSoundMuted] = useState(true);
+  const [landingVideoSrc, setLandingVideoSrc] = useState<string>(VIDEOS.socialGamesLanding);
 
   return (
     <section
       className="relative flex min-h-dvh w-full flex-col items-center justify-end overflow-hidden px-5 pb-[11vh] text-center md:px-margin-mobile md:pb-[9vh]"
       aria-label="Social games"
     >
-      <LandingBackgroundVideo muted={soundMuted} />
+      <LandingBackgroundVideo muted={soundMuted} src={landingVideoSrc} />
+      <label className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 hidden max-w-[min(22rem,calc(100vw-6rem))] flex-col gap-1 md:left-4 md:top-4 md:flex">
+        <span className="sg-font-body text-left text-[10px] font-light uppercase tracking-wide text-white/80">
+          Landing video (desktop review)
+        </span>
+        <select
+          value={landingVideoSrc}
+          onChange={(e) => setLandingVideoSrc(e.target.value)}
+          className="sg-font-body w-full cursor-pointer rounded-md border border-white/35 bg-black/55 px-2 py-1.5 text-left text-xs font-light text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-black/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+          aria-label="Compare Social Games landing background videos"
+        >
+          {SOCIAL_GAMES_LANDING_VIDEO_OPTIONS.map((opt) => (
+            <option key={opt.src} value={opt.src} className="bg-[#0d2b20] text-white">
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <button
         type="button"
         onClick={() => setSoundMuted((m) => !m)}
