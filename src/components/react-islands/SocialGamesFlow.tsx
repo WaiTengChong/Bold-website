@@ -7,6 +7,7 @@ import { apiBaseUrl, apiEnabled } from "@/lib/api-client";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import { findSgBank, SG_BANK_OPTIONS, type SgBankId } from "@/lib/social-games-bank-transfer";
 import { sgCreatePendingBooking, sgLookupOrders, type SgGuestOrder } from "@/lib/sg-api-client";
+import { SG_BODY, SG_CTA, SG_LABEL } from "@/lib/social-games-ui-classes";
 import { withBase } from "@/lib/utils";
 import {
   findDemoSlot,
@@ -43,11 +44,6 @@ const SG_FORM_SHELL =
 const SG_FLOW_SHELL_NARROW =
   "mx-auto w-full min-w-0 px-margin-mobile pb-stack-xl pt-stack-md md:w-[70%] md:max-w-[70vw] md:px-margin-desktop md:pt-stack-lg";
 
-const SG_CTA =
-  "sg-cta bg-primary px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-primary";
-
-const SG_BODY = "sg-font-body font-sans text-body-md font-light";
-const SG_LABEL = "sg-font-body font-sans text-label-sm uppercase tracking-wide text-on-surface-variant";
 
 function stripPhone(value: string): string {
   return value.replace(/\s/g, "");
