@@ -920,47 +920,44 @@ function OrderLookupModal({
           {t("socialGames.lookup.title")}
         </h2>
         <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.subtitlePhone")}</p>
+        <Field label={t("socialGames.lookup.phone")} htmlFor="sg-lookup-phone-modal">
+          <input
+            id="sg-lookup-phone-modal"
+            type="tel"
+            autoComplete="tel-national"
+            className={inputClass}
+            value={phone}
+            onChange={(e) => onPhoneChange(e.target.value)}
+          />
+        </Field>
         {!apiEnabled() ? (
-          <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.apiOff")}</p>
-        ) : (
-          <>
-            <Field label={t("socialGames.lookup.phone")} htmlFor="sg-lookup-phone-modal">
-              <input
-                id="sg-lookup-phone-modal"
-                type="tel"
-                autoComplete="tel-national"
-                className={inputClass}
-                value={phone}
-                onChange={(e) => onPhoneChange(e.target.value)}
-              />
-            </Field>
-            <button
-              type="button"
-              disabled={busy || !stripPhone(phone)}
-              className={`mt-4 w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
-              onClick={onSearch}
-            >
-              {t("socialGames.lookup.search")}
-            </button>
-            {results ? (
-              results.length === 0 ? (
-                <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.empty")}</p>
-              ) : (
-                <ul className={`mt-4 space-y-3 ${SG_BODY}`}>
-                  {results.map((o) => (
-                    <li key={o.id} className="border border-outline-variant/40 p-4">
-                      <p className="font-normal text-on-surface">{o.id}</p>
-                      <p className="text-on-surface-variant">
-                        {o.date} · {o.time} · {o.partySize} {locale === "zh" ? "人" : "ppl"}
-                      </p>
-                      <p className="text-primary">{locale === "zh" ? o.bookingStatusLabelZh : o.bookingStatus}</p>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-          </>
-        )}
+          <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.apiOff")}</p>
+        ) : null}
+        <button
+          type="button"
+          disabled={busy || !stripPhone(phone) || !apiEnabled()}
+          className={`mt-4 w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
+          onClick={onSearch}
+        >
+          {t("socialGames.lookup.search")}
+        </button>
+        {apiEnabled() && results ? (
+          results.length === 0 ? (
+            <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.empty")}</p>
+          ) : (
+            <ul className={`mt-4 space-y-3 ${SG_BODY}`}>
+              {results.map((o) => (
+                <li key={o.id} className="border border-outline-variant/40 p-4">
+                  <p className="font-normal text-on-surface">{o.id}</p>
+                  <p className="text-on-surface-variant">
+                    {o.date} · {o.time} · {o.partySize} {locale === "zh" ? "人" : "ppl"}
+                  </p>
+                  <p className="text-primary">{locale === "zh" ? o.bookingStatusLabelZh : o.bookingStatus}</p>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : null}
         <button
           type="button"
           className={`mt-stack-md w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface`}
