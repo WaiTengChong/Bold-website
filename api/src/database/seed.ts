@@ -40,8 +40,8 @@ async function main() {
   ];
   for (const b of seedBookings) {
     await pool.query(
-      `INSERT INTO bookings (id, member_id, guest_name, court_id, booking_date, booking_time, status, payment_status)
-       VALUES ($1, NULL, $2, $3, $4::date, $5, 'active', 'awaiting_payment')
+      `INSERT INTO bookings (id, member_id, guest_name, court_id, booking_date, booking_time, booking_status, payment_status)
+       VALUES ($1, NULL, $2, $3, $4::date, $5, 'pending_payment', 'awaiting_payment')
        ON CONFLICT (id) DO NOTHING`,
       [b.id, b.guest, b.courtId, b.date, b.time],
     );
@@ -67,7 +67,42 @@ async function main() {
     );
   }
 
-  console.log("Seed complete (admin +852 88888888 — password in api/README.md)");
+  const SG_ADMIN_HASH = ADMIN_HASH;
+  await pool.query(
+    `INSERT INTO sg_admins (username, password_hash, display_name)
+     VALUES ($1, $2, 'Social Games Admin')
+     ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+    ["sgadmin", SG_ADMIN_HASH],
+  );
+
+  const sgDefaultContent = {
+    venueName: "Social Games Lounge",
+    locationText: "Lisboeta Macau — demo venue copy for UAT",
+    gallery: [],
+  };
+  await pool.query(
+    `UPDATE sg_content SET draft_payload = $1::jsonb, published_payload = $1::jsonb WHERE id = 1`,
+    [JSON.stringify(sgDefaultContent)],
+  );
+
+  const sgDemoSessions = [
+    { id: "2026-12-06-10", date: "2026-12-06", time: "10:00" },
+    { id: "2026-12-06-14", date: "2026-12-06", time: "14:00" },
+    { id: "2026-12-07-11", date: "2026-12-07", time: "11:00" },
+    { id: "2026-12-07-16", date: "2026-12-07", time: "16:00" },
+    { id: "2026-12-13-10", date: "2026-12-13", time: "10:00" },
+    { id: "2026-12-14-15", date: "2026-12-14", time: "15:00" },
+  ];
+  for (const s of sgDemoSessions) {
+    await pool.query(
+      `INSERT INTO sg_sessions (id, session_date, session_time, capacity)
+       VALUES ($1, $2::date, $3, 8)
+       ON CONFLICT (id) DO NOTHING`,
+      [s.id, s.date, s.time],
+    );
+  }
+
+  console.log("Seed complete (BOLD admin +852 88888888; SG admin user sgadmin — passwords in api/README.md)");
   await closePool();
 }
 

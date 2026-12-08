@@ -3,6 +3,8 @@ import { CLUB_NEWS } from "@/lib/news-data";
 import { apiEnabled } from "@/lib/api-client";
 import {
   fetchSiteContentFromApi,
+  fetchSiteDraftFromApi,
+  publishSiteContentToApi,
   fileToDataUrl,
   loadSiteContent,
   resetSiteContent,
@@ -31,6 +33,11 @@ export default function AdminCms() {
   useEffect(() => {
     void (async () => {
       if (apiEnabled()) {
+        const fromDraft = await fetchSiteDraftFromApi();
+        if (fromDraft) {
+          setDraft(fromDraft);
+          return;
+        }
         const fromApi = await fetchSiteContentFromApi();
         if (fromApi) {
           setDraft(fromApi);
@@ -102,8 +109,27 @@ export default function AdminCms() {
             className="bg-primary px-4 py-2 font-label-sm text-label-sm tracking-widest text-on-primary uppercase"
             onClick={save}
           >
-            {t("admin.cms.save")}
+            {apiEnabled() ? "Save draft" : t("admin.cms.save")}
           </button>
+          {apiEnabled() ? (
+            <button
+              type="button"
+              className="border border-primary bg-surface px-4 py-2 font-label-sm text-label-sm tracking-widest text-primary uppercase"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    await publishSiteContentToApi();
+                    setStatus("Published to UAT site content API");
+                    setError("");
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Publish failed");
+                  }
+                })();
+              }}
+            >
+              Publish
+            </button>
+          ) : null}
         </div>
       </div>
 

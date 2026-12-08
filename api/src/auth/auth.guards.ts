@@ -13,7 +13,7 @@ export const IS_PUBLIC_KEY = "isPublic";
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 export const AUDIENCE_KEY = "audience";
-export const Audience = (aud: "member" | "staff") => SetMetadata(AUDIENCE_KEY, aud);
+export const Audience = (aud: "member" | "staff" | "sg_admin") => SetMetadata(AUDIENCE_KEY, aud);
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard("jwt") {}
@@ -23,7 +23,7 @@ export class AudienceGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const aud = this.reflector.getAllAndOverride<"member" | "staff" | undefined>(AUDIENCE_KEY, [
+    const aud = this.reflector.getAllAndOverride<"member" | "staff" | "sg_admin" | undefined>(AUDIENCE_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
@@ -31,7 +31,7 @@ export class AudienceGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<{ user?: JwtPayload }>();
     const user = req.user;
     if (!user || user.aud !== aud) {
-      throw new ForbiddenException(aud === "staff" ? "Staff access required" : "Member access required");
+      throw new ForbiddenException("This token cannot access this route");
     }
     return true;
   }

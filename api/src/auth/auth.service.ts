@@ -146,6 +146,9 @@ export class AuthService {
     }
     const ok = await bcrypt.compare(password, rows[0].password_hash);
     if (!ok) throw new UnauthorizedException("Invalid phone number or password.");
+    if (rows[0].role !== "admin") {
+      throw new UnauthorizedException("Only administrator accounts can sign in to the console.");
+    }
     return this.issueStaffToken(rows[0]);
   }
 

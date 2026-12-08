@@ -1,0 +1,455 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
+import * as bcrypt from "bcrypt";
+import { AuditService } from "../audit/audit.service";
+import { shanghaiTodayIso } from "../common/shanghai-date";
+import { DbService } from "../db/db.service";
+
+const BOOKING_STATUSES = ["pending_payment", "paid", "cancelled", "no_show", "checked_in"] as const;
+export type SgBookingStatus = (typeof BOOKING_STATUSES)[number];
+
+@Injectable()
+export class SocialGamesService {
+  constructor(
+    private readonly db: DbService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async adminLogin(username: string, password: string) {
+    const u = username.trim();
+    const { rows } = await this.db.query<{
+      id: string;
+      username: string;
+      password_hash: string;
+      display_name: string;
+    }>(`SELECT * FROM sg_admins WHERE username = $1`, [u]);
+    if (rows.length === 0) throw new UnauthorizedException("Invalid credentials");
+    const ok = await bcrypt.compare(password, rows[0].password_hash);
+    if (!ok) throw new UnauthorizedException("Invalid credentials");
+    return rows[0];
+  }
+
+  async dashboard() {
+    const today = shanghaiTodayIso();
+    const counts = await this.db.query<{
+      today_bookings: string;
+      upcoming: string;
+      users: string;
+    }>(
+      `SELECT
+        (SELECT COUNT(*)::text FROM sg_bookings b
+          JOIN sg_sessions s ON s.id = b.session_id
+          WHERE s.session_date = $1::date AND b.booking_status NOT IN ('cancelled')) AS today_bookings,
+        (SELECT COUNT(*)::text FROM sg_bookings b
+          JOIN sg_sessions s ON s.id = b.session_id
+          WHERE s.session_date > $1::date AND b.booking_status NOT IN ('cancelled')) AS upcoming,
+        (SELECT COUNT(*)::text FROM sg_guests) AS users`,
+      [today],
+    );
+    const row = counts.rows[0];
+    return {
+      todayBookings: Number(row?.today_bookings ?? 0),
+      upcomingBookings: Number(row?.upcoming ?? 0),
+      userCount: Number(row?.users ?? 0),
+    };
+  }
+
+  async searchBookings(filters: {
+    phone?: string;
+    name?: string;
+    date?: string;
+    id?: string;
+  }) {
+    const clauses: string[] = ["1=1"];
+    const params: unknown[] = [];
+    let i = 1;
+    if (filters.id) {
+      clauses.push(`b.id = $${i++}`);
+      params.push(filters.id.trim());
+    }
+    if (filters.phone) {
+      clauses.push(`(b.phone ILIKE $${i} OR CONCAT(b.dial_code, b.phone) ILIKE $${i})`);
+      params.push(`%${filters.phone.trim()}%`);
+      i++;
+    }
+    if (filters.name) {
+      clauses.push(`b.guest_name ILIKE $${i++}`);
+      params.push(`%${filters.name.trim()}%`);
+    }
+    if (filters.date) {
+      clauses.push(`s.session_date = $${i++}::date`);
+      params.push(filters.date);
+    }
+    const { rows } = await this.db.query(
+      `SELECT b.*, s.session_date, s.session_time, s.capacity
+       FROM sg_bookings b
+       JOIN sg_sessions s ON s.id = b.session_id
+       WHERE ${clauses.join(" AND ")}
+       ORDER BY s.session_date DESC, s.session_time DESC
+       LIMIT 200`,
+      params,
+    );
+    return rows.map((r) => this.bookingPublic(r));
+  }
+
+  async todayBookings() {
+    const today = shanghaiTodayIso();
+    return this.searchBookings({ date: today });
+  }
+
+  remainingSeats(sessionId: string, excludeBookingId?: string) {
+    return this.seatsForSession(sessionId, excludeBookingId);
+  }
+
+  private async seatsForSession(sessionId: string, excludeBookingId?: string) {
+    const { rows: sess } = await this.db.query<{ capacity: number; closed: boolean }>(
+      `SELECT capacity, closed FROM sg_sessions WHERE id = $1`,
+      [sessionId],
+    );
+    if (sess.length === 0) throw new NotFoundException("Session not found");
+    if (sess[0].closed) return { capacity: sess[0].capacity, booked: sess[0].capacity, remaining: 0 };
+
+    const { rows } = await this.db.query<{ total: string }>(
+      `SELECT COALESCE(SUM(party_size), 0)::text AS total FROM sg_bookings
+       WHERE session_id = $1 AND booking_status NOT IN ('cancelled')
+       AND ($2::text IS NULL OR id <> $2)`,
+      [sessionId, excludeBookingId ?? null],
+    );
+    const booked = Number(rows[0]?.total ?? 0);
+    const capacity = sess[0].capacity;
+    return { capacity, booked, remaining: Math.max(0, capacity - booked) };
+  }
+
+  async guestCreate(body: {
+    sessionId: string;
+    guestName: string;
+    dialCode: string;
+    phone: string;
+    partySize: number;
+    markPaid?: boolean;
+  }) {
+    const partySize = Number(body.partySize);
+    if (!Number.isInteger(partySize) || partySize < 1) {
+      throw new BadRequestException("Invalid party size");
+    }
+    const { remaining } = await this.seatsForSession(body.sessionId);
+    if (partySize > remaining) throw new ConflictException("Not enough seats remaining");
+
+    const guestId = await this.upsertGuest(body.dialCode, body.phone, body.guestName);
+    const id = `sg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const paid = Boolean(body.markPaid);
+    try {
+      const { rows } = await this.db.query(
+        `INSERT INTO sg_bookings (
+          id, session_id, guest_id, guest_name, dial_code, phone, party_size,
+          booking_status, payment_status
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        RETURNING *`,
+        [
+          id,
+          body.sessionId,
+          guestId,
+          body.guestName.trim(),
+          body.dialCode.trim(),
+          body.phone.trim(),
+          partySize,
+          paid ? "paid" : "pending_payment",
+          paid ? "paid" : "awaiting_payment",
+        ],
+      );
+      const session = await this.sessionRow(body.sessionId);
+      return this.bookingPublic({ ...rows[0], session_date: session.session_date, session_time: session.session_time, capacity: session.capacity });
+    } catch (err: unknown) {
+      if (err && typeof err === "object" && "code" in err && (err as { code: string }).code === "23505") {
+        throw new ConflictException("This phone already has a booking for this session");
+      }
+      throw err;
+    }
+  }
+
+  async adminCreate(
+    actor: { id: string; label: string },
+    body: {
+      sessionId: string;
+      guestName: string;
+      dialCode: string;
+      phone: string;
+      partySize: number;
+      bookingStatus?: SgBookingStatus;
+    },
+  ) {
+    const result = await this.guestCreate({ ...body, markPaid: body.bookingStatus === "paid" });
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "create_booking",
+      entityType: "booking",
+      entityId: String(result.id),
+    });
+    return result;
+  }
+
+  async adminUpdate(
+    actor: { id: string; label: string },
+    id: string,
+    patch: {
+      sessionId?: string;
+      guestName?: string;
+      dialCode?: string;
+      phone?: string;
+      partySize?: number;
+      bookingStatus?: SgBookingStatus;
+    },
+  ) {
+    const { rows } = await this.db.query(`SELECT * FROM sg_bookings WHERE id = $1`, [id]);
+    if (rows.length === 0) throw new NotFoundException();
+    const current = rows[0];
+    const sessionId = patch.sessionId ?? current.session_id;
+    const partySize = patch.partySize ?? current.party_size;
+    const { remaining } = await this.seatsForSession(sessionId, id);
+    if (partySize > remaining) throw new ConflictException("Party size exceeds remaining seats");
+
+    const guestName = (patch.guestName ?? current.guest_name).trim();
+    const dialCode = (patch.dialCode ?? current.dial_code).trim();
+    const phone = (patch.phone ?? current.phone).trim();
+    const bookingStatus = patch.bookingStatus ?? current.booking_status;
+
+    await this.upsertGuest(dialCode, phone, guestName);
+
+    const { rows: updated } = await this.db.query(
+      `UPDATE sg_bookings SET
+        session_id = $2, guest_name = $3, dial_code = $4, phone = $5,
+        party_size = $6, booking_status = $7
+       WHERE id = $1 RETURNING *`,
+      [id, sessionId, guestName, dialCode, phone, partySize, bookingStatus],
+    );
+    const session = await this.sessionRow(sessionId);
+    const out = this.bookingPublic({
+      ...updated[0],
+      session_date: session.session_date,
+      session_time: session.session_time,
+      capacity: session.capacity,
+    });
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "update_booking",
+      entityType: "booking",
+      entityId: id,
+      detail: patch,
+    });
+    return out;
+  }
+
+  async listSessions() {
+    const { rows } = await this.db.query(
+      `SELECT s.*,
+        (SELECT COALESCE(SUM(party_size), 0) FROM sg_bookings b
+         WHERE b.session_id = s.id AND b.booking_status NOT IN ('cancelled')) AS booked
+       FROM sg_sessions s ORDER BY session_date, session_time`,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      date: this.dateIso(r.session_date),
+      time: r.session_time,
+      capacity: r.capacity,
+      booked: Number(r.booked),
+      closed: r.closed,
+    }));
+  }
+
+  async createSession(
+    actor: { id: string; label: string },
+    body: { id: string; date: string; time: string; capacity?: number },
+  ) {
+    const cap = body.capacity ?? 8;
+    try {
+      await this.db.query(
+        `INSERT INTO sg_sessions (id, session_date, session_time, capacity)
+         VALUES ($1, $2::date, $3, $4)`,
+        [body.id.trim(), body.date, body.time, cap],
+      );
+    } catch (err: unknown) {
+      if (err && typeof err === "object" && "code" in err && (err as { code: string }).code === "23505") {
+        throw new ConflictException("Session already exists");
+      }
+      throw err;
+    }
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "create_session",
+      entityType: "session",
+      entityId: body.id,
+    });
+    return { ok: true };
+  }
+
+  async patchSession(
+    actor: { id: string; label: string },
+    id: string,
+    patch: { closed?: boolean; capacity?: number },
+  ) {
+    const { rows } = await this.db.query(`SELECT * FROM sg_sessions WHERE id = $1`, [id]);
+    if (rows.length === 0) throw new NotFoundException();
+    const capacity = patch.capacity ?? rows[0].capacity;
+    const closed = patch.closed ?? rows[0].closed;
+    if (capacity < 1) throw new BadRequestException("Capacity must be at least 1");
+    await this.db.query(`UPDATE sg_sessions SET capacity = $2, closed = $3 WHERE id = $1`, [id, capacity, closed]);
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "update_session",
+      entityType: "session",
+      entityId: id,
+      detail: patch,
+    });
+    return { ok: true };
+  }
+
+  async searchGuests(q: string) {
+    const like = `%${q.trim()}%`;
+    const { rows } = await this.db.query(
+      `SELECT * FROM sg_guests
+       WHERE display_name ILIKE $1 OR phone ILIKE $1 OR CONCAT(dial_code, phone) ILIKE $1
+       ORDER BY created_at DESC LIMIT 100`,
+      [like],
+    );
+    return rows.map((g) => ({
+      id: g.id,
+      dialCode: g.dial_code,
+      phone: g.phone,
+      displayName: g.display_name,
+      createdAt: g.created_at.toISOString(),
+    }));
+  }
+
+  async getPublishedContent() {
+    const { rows } = await this.db.query<{ published_payload: unknown }>(`SELECT published_payload FROM sg_content WHERE id = 1`);
+    return rows[0]?.published_payload ?? {};
+  }
+
+  async getDraftContent() {
+    const { rows } = await this.db.query<{ draft_payload: unknown }>(`SELECT draft_payload FROM sg_content WHERE id = 1`);
+    return rows[0]?.draft_payload ?? {};
+  }
+
+  async saveDraft(actor: { id: string; label: string }, payload: unknown) {
+    await this.db.query(`UPDATE sg_content SET draft_payload = $1::jsonb WHERE id = 1`, [JSON.stringify(payload)]);
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "save_draft",
+      entityType: "content",
+    });
+    return payload;
+  }
+
+  async publish(actor: { id: string; label: string }) {
+    await this.db.query(
+      `UPDATE sg_content SET published_payload = draft_payload WHERE id = 1`,
+    );
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "publish",
+      entityType: "content",
+    });
+    return this.getPublishedContent();
+  }
+
+  async resetAdminPassword(actor: { id: string; label: string }, adminId: string, password: string) {
+    if (password.length < 8) throw new BadRequestException("Password must be at least 8 characters");
+    const hash = await bcrypt.hash(password, 10);
+    const { rowCount } = await this.db.query(`UPDATE sg_admins SET password_hash = $2 WHERE id = $1`, [adminId, hash]);
+    if (rowCount === 0) throw new NotFoundException();
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "reset_password",
+      entityType: "admin",
+      entityId: adminId,
+    });
+    return { ok: true };
+  }
+
+  async listAdmins() {
+    const { rows } = await this.db.query(
+      `SELECT id, username, display_name, created_at FROM sg_admins ORDER BY created_at`,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      displayName: r.display_name,
+      createdAt: r.created_at.toISOString(),
+    }));
+  }
+
+  private async upsertGuest(dialCode: string, phone: string, name: string) {
+    const { rows } = await this.db.query<{ id: string }>(
+      `INSERT INTO sg_guests (dial_code, phone, display_name)
+       VALUES ($1,$2,$3)
+       ON CONFLICT (dial_code, phone) DO UPDATE SET display_name = EXCLUDED.display_name
+       RETURNING id`,
+      [dialCode, phone, name],
+    );
+    return rows[0].id;
+  }
+
+  private async sessionRow(id: string) {
+    const { rows } = await this.db.query<{
+      session_date: Date;
+      session_time: string;
+      capacity: number;
+    }>(`SELECT session_date, session_time, capacity FROM sg_sessions WHERE id = $1`, [id]);
+    if (rows.length === 0) throw new NotFoundException("Session not found");
+    return rows[0];
+  }
+
+  private dateIso(d: Date | string): string {
+    if (d instanceof Date) return d.toISOString().slice(0, 10);
+    return String(d).slice(0, 10);
+  }
+
+  private bookingPublic(row: Record<string, unknown>): {
+    id: string;
+    sessionId: unknown;
+    date: string;
+    time: unknown;
+    guestName: unknown;
+    dialCode: unknown;
+    phone: unknown;
+    partySize: unknown;
+    bookingStatus: unknown;
+    paymentStatus: unknown;
+    capacity: unknown;
+    createdAt: string;
+  } {
+    return {
+      id: String(row.id),
+      sessionId: row.session_id,
+      date: this.dateIso(row.session_date as Date),
+      time: row.session_time,
+      guestName: row.guest_name,
+      dialCode: row.dial_code,
+      phone: row.phone,
+      partySize: row.party_size,
+      bookingStatus: row.booking_status,
+      paymentStatus: row.payment_status,
+      capacity: row.capacity,
+      createdAt: (row.created_at as Date).toISOString(),
+    };
+  }
+}

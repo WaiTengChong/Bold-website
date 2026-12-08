@@ -10,7 +10,7 @@ export default function ConsoleAuthPanel() {
           {t("console.login.eyebrow")}
         </p>
         <h1>{t("console.login.title")}</h1>
-        <p>{t("console.login.subtitle")}</p>
+        <p>Administrator accounts only. Staff records cannot sign in here.</p>
       </div>
       <div className="auth-panel__form">
         <ConsoleAuthForm />

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -12,11 +13,15 @@ import type { Request } from "express";
 import { Audience, AudienceGuard, JwtAuthGuard, OptionalJwtAuthGuard, Roles } from "../auth/auth.guards";
 import { RolesGuard } from "../auth/roles.guard";
 import type { JwtPayload } from "../auth/jwt.strategy";
+import { AuditService } from "../audit/audit.service";
 import { BookingsService } from "./bookings.service";
 
 @Controller("bookings")
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly auditService: AuditService,
+  ) {}
 
   @Get("slots")
   slots() {
@@ -58,8 +63,90 @@ export class BookingsController {
   @Get("admin/overview")
   @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
   @Audience("staff")
-  @Roles("staff")
+  @Roles("admin")
   adminOverview() {
     return this.bookings.adminList();
+  }
+
+  @Get("admin/dashboard")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  dashboard() {
+    return this.bookings.dashboard();
+  }
+
+  @Get("admin/search")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  search(
+    @Query("phone") phone?: string,
+    @Query("name") name?: string,
+    @Query("date") date?: string,
+    @Query("id") id?: string,
+  ) {
+    return this.bookings.search({ phone, name, date, id });
+  }
+
+  @Get("admin/today")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  today() {
+    return this.bookings.todayBookings();
+  }
+
+  @Post("admin")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  adminCreate(@Req() req: Request & { user: JwtPayload }, @Body() body: Parameters<BookingsService["adminCreate"]>[1]) {
+    return this.bookings.adminCreate(
+      { id: req.user.sub, label: `+${req.user.dialCode} ${req.user.phone}` },
+      body,
+    );
+  }
+
+  @Patch("admin/:id")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  adminUpdate(
+    @Req() req: Request & { user: JwtPayload },
+    @Param("id") id: string,
+    @Body() body: Parameters<BookingsService["adminUpdate"]>[2],
+  ) {
+    return this.bookings.adminUpdate({ id: req.user.sub, label: `+${req.user.dialCode} ${req.user.phone}` }, id, body);
+  }
+
+  @Get("admin/slots")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  listSlots() {
+    return this.bookings.listBoldSlots();
+  }
+
+  @Post("admin/slots")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  upsertSlot(
+    @Req() req: Request & { user: JwtPayload },
+    @Body() body: { date: string; time: string; courtId: number; closed?: boolean },
+  ) {
+    return this.bookings.upsertBoldSlot(
+      { id: req.user.sub, label: `+${req.user.dialCode} ${req.user.phone}` },
+      body,
+    );
+  }
+
+  @Get("admin/audit")
+  @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
+  @Audience("staff")
+  @Roles("admin")
+  auditLog() {
+    return this.auditService.list("bold");
   }
 }

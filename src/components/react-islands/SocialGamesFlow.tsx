@@ -3,6 +3,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Users, Volume2, VolumeX } from "lucide-react";
 import { SOCIAL_GAMES_DEFAULT_DIAL_CODE, SOCIAL_GAMES_PHONE_DIAL_CODES } from "@/lib/phone-codes";
 import { SOCIAL_GAMES_GALLERY, VIDEOS } from "@/lib/photos";
+import { apiBaseUrl, apiEnabled } from "@/lib/api-client";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import {
   findDemoSlot,
@@ -464,7 +465,24 @@ export default function SocialGamesFlow() {
           <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.payment.noCharge")}</p>
           <button
             type="button"
-            onClick={() => setView("success")}
+            onClick={() => {
+              void (async () => {
+                if (apiEnabled() && selectedSlot && phone.trim()) {
+                  await fetch(`${apiBaseUrl()}/social-games/bookings`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      sessionId: selectedSlot.id,
+                      guestName: `Guest ${phone.trim()}`,
+                      dialCode,
+                      phone: phone.replace(/\s/g, ""),
+                      partySize: safeHeadcount,
+                    }),
+                  });
+                }
+                setView("success");
+              })();
+            }}
             className={`mt-stack-md w-full min-w-0 ${SG_CTA}`}
           >
             {t("socialGames.payment.complete")}
