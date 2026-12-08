@@ -9,8 +9,10 @@ import {
   SG_INPUT,
   SG_LABEL,
   SG_PANEL,
+  SG_TOUCH,
 } from "@/lib/social-games-ui-classes";
-import { cn, withBase } from "@/lib/utils";
+import { SocialGamesAdminShell } from "@/components/react-islands/SocialGamesAdminShell";
+import { withBase } from "@/lib/utils";
 
 type Dashboard = { todayBookings: number; upcomingBookings: number; userCount: number };
 type SgBooking = {
@@ -73,26 +75,37 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
     if (v === "audit") setAudit(await sgAdminApiFetch("/social-games/admin/audit"));
   }
 
+  async function confirmPayment(bookingId: string) {
+    setMsg(null);
+    try {
+      await sgAdminApiFetch(`/social-games/admin/bookings/${bookingId}/confirm-payment`, { method: "POST" });
+      setBookings(await refreshBookingsAfterConfirm(searchQ, () => sgAdminApiFetch("/social-games/admin/bookings/today")));
+    } catch (e) {
+      const text = e instanceof Error ? e.message : "Confirm failed";
+      setMsg(text.includes("位置不足") ? `${text} — 請聯絡客人` : text);
+    }
+  }
+
   if (!ready) {
     return (
-      <div className="min-h-dvh bg-surface p-margin-mobile">
+      <SocialGamesAdminShell view={view}>
         <p className={SG_BODY}>Loading…</p>
-      </div>
+      </SocialGamesAdminShell>
     );
   }
 
   if (!apiEnabled()) {
     return (
-      <SgAdminShell view={view}>
+      <SocialGamesAdminShell view={view}>
         <SgPanel>
           <p className={SG_BODY}>Configure PUBLIC_API_BASE and docker compose for UAT.</p>
         </SgPanel>
-      </SgAdminShell>
+      </SocialGamesAdminShell>
     );
   }
 
   return (
-    <SgAdminShell view={view}>
+    <SocialGamesAdminShell view={view}>
       {msg ? (
         <p className={`mb-stack-md ${SG_BODY} text-[#8B1538]`} role="alert">
           {msg}
@@ -125,10 +138,10 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
                 <input className={SG_INPUT} placeholder="Order id" value={searchQ.id} onChange={(e) => setSearchQ((s) => ({ ...s, id: e.target.value }))} />
               </SgField>
             </div>
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button
                 type="button"
-                className={SG_CTA}
+                className={`w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`}
                 onClick={async () => {
                   const q = new URLSearchParams(searchQ as Record<string, string>);
                   setBookings(await sgAdminApiFetch(`/social-games/admin/bookings/search?${q}`));
@@ -136,14 +149,36 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
               >
                 Search
               </button>
-              <button type="button" className={SG_CTA_OUTLINE} onClick={() => void load("bookings")}>
+              <button type="button" className={`w-full sm:w-auto ${SG_CTA_OUTLINE} ${SG_TOUCH}`} onClick={() => void load("bookings")}>
                 Today
               </button>
             </div>
           </SgPanel>
           <SgPanel>
             <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Bookings</h2>
-            <div className="mt-4 overflow-x-auto">
+            <ul className={`mt-4 space-y-3 md:hidden ${SG_BODY}`}>
+              {bookings.map((b) => (
+                <li key={b.id} className="border border-outline-variant/40 bg-surface p-4">
+                  <p className="break-all text-on-surface">{b.id}</p>
+                  <p className="mt-1 text-on-surface-variant">
+                    {b.date} · {b.time}
+                  </p>
+                  <p className="mt-1 text-on-surface">
+                    {b.guestName} (+{b.dialCode} {b.phone})
+                  </p>
+                  <p className="mt-1 text-on-surface-variant">
+                    {b.partySize} seats ·{" "}
+                    <span className="text-on-surface">{b.bookingStatus === "pending_payment" ? "待付款" : b.bookingStatus}</span>
+                  </p>
+                  {b.bookingStatus === "pending_payment" ? (
+                    <button type="button" className={`mt-3 w-full ${SG_CTA} ${SG_TOUCH}`} onClick={() => void confirmPayment(b.id)}>
+                      確認收款
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 hidden overflow-x-auto md:block">
               <table className={`w-full min-w-[36rem] border-collapse text-left ${SG_BODY}`}>
                 <thead>
                   <tr className="border-b border-outline-variant/50">
@@ -173,28 +208,7 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
                       </td>
                       <td className="py-3">
                         {b.bookingStatus === "pending_payment" ? (
-                          <button
-                            type="button"
-                            className={`${SG_CTA} px-4 py-2 text-label-md`}
-                            onClick={async () => {
-                              setMsg(null);
-                              try {
-                                await sgAdminApiFetch(`/social-games/admin/bookings/${b.id}/confirm-payment`, {
-                                  method: "POST",
-                                });
-                                const hasFilter = Boolean(searchQ.phone || searchQ.name || searchQ.date || searchQ.id);
-                                if (hasFilter) {
-                                  const q = new URLSearchParams(searchQ as Record<string, string>);
-                                  setBookings(await sgAdminApiFetch(`/social-games/admin/bookings/search?${q}`));
-                                } else {
-                                  setBookings(await sgAdminApiFetch("/social-games/admin/bookings/today"));
-                                }
-                              } catch (e) {
-                                const text = e instanceof Error ? e.message : "Confirm failed";
-                                setMsg(text.includes("位置不足") ? `${text} — 請聯絡客人` : text);
-                              }
-                            }}
-                          >
+                          <button type="button" className={`${SG_CTA} ${SG_TOUCH}`} onClick={() => void confirmPayment(b.id)}>
                             確認收款
                           </button>
                         ) : null}
@@ -212,7 +226,7 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
         <SgPanel>
           <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Sessions</h2>
           <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>Add dates, close sessions, change capacity</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <input className={SG_INPUT} placeholder="Session id" value={sessionForm.id} onChange={(e) => setSessionForm((s) => ({ ...s, id: e.target.value }))} />
             <input type="date" className={SG_INPUT} value={sessionForm.date} onChange={(e) => setSessionForm((s) => ({ ...s, date: e.target.value }))} />
             <input className={SG_INPUT} value={sessionForm.time} onChange={(e) => setSessionForm((s) => ({ ...s, time: e.target.value }))} />
@@ -224,7 +238,7 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
             />
             <button
               type="button"
-              className={SG_CTA}
+              className={`${SG_CTA} ${SG_TOUCH} sm:col-span-2 lg:col-span-1`}
               onClick={async () => {
                 await sgAdminApiFetch("/social-games/admin/sessions", {
                   method: "POST",
@@ -236,7 +250,33 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
               Add session
             </button>
           </div>
-          <div className="mt-stack-md overflow-x-auto">
+          <ul className={`mt-stack-md space-y-3 md:hidden ${SG_BODY}`}>
+            {sessions.map((s) => (
+              <li key={s.id} className="border border-outline-variant/40 p-4">
+                <p className="text-on-surface">{s.id}</p>
+                <p className="mt-1 text-on-surface-variant">
+                  {s.date} · {s.time}
+                </p>
+                <p className="mt-1 text-on-surface-variant">
+                  Cap {s.capacity} · Booked {s.booked}
+                </p>
+                <button
+                  type="button"
+                  className={`mt-3 w-full ${SG_CTA_OUTLINE} ${SG_TOUCH}`}
+                  onClick={async () => {
+                    await sgAdminApiFetch(`/social-games/admin/sessions/${s.id}`, {
+                      method: "PATCH",
+                      body: JSON.stringify({ closed: !s.closed }),
+                    });
+                    setSessions(await sgAdminApiFetch("/social-games/admin/sessions"));
+                  }}
+                >
+                  {s.closed ? "Open" : "Close"}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-stack-md hidden overflow-x-auto md:block">
             <table className={`w-full min-w-[32rem] border-collapse text-left ${SG_BODY}`}>
               <thead>
                 <tr className="border-b border-outline-variant/50">
@@ -285,14 +325,24 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
           <input className={`mt-4 ${SG_INPUT}`} value={guestQ} onChange={(e) => setGuestQ(e.target.value)} placeholder="Phone or name" />
           <button
             type="button"
-            className={`mt-3 ${SG_CTA}`}
+            className={`mt-3 w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`}
             onClick={async () => {
               setGuests(await sgAdminApiFetch(`/social-games/admin/guests?q=${encodeURIComponent(guestQ)}`));
             }}
           >
             Search
           </button>
-          <div className="mt-stack-md overflow-x-auto">
+          <ul className={`mt-stack-md space-y-3 md:hidden ${SG_BODY}`}>
+            {guests.map((g, i) => (
+              <li key={i} className="border border-outline-variant/40 p-4">
+                <p className="text-on-surface">{g.displayName}</p>
+                <p className="mt-1 text-on-surface-variant">
+                  +{g.dialCode} {g.phone}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-stack-md hidden overflow-x-auto md:block">
             <table className={`w-full border-collapse ${SG_BODY}`}>
               <thead>
                 <tr className="border-b border-outline-variant/50">
@@ -324,10 +374,10 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
             value={contentDraft}
             onChange={(e) => setContentDraft(e.target.value)}
           />
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <button
               type="button"
-              className={SG_CTA_OUTLINE}
+              className={`w-full sm:w-auto ${SG_CTA_OUTLINE} ${SG_TOUCH}`}
               onClick={async () => {
                 const payload = JSON.parse(contentDraft) as unknown;
                 await sgAdminApiFetch("/social-games/admin/content/draft", {
@@ -341,7 +391,7 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
             </button>
             <button
               type="button"
-              className={SG_CTA}
+              className={`w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`}
               onClick={async () => {
                 await sgAdminApiFetch("/social-games/admin/content/publish", { method: "POST" });
                 setMsg("Published to UAT guest content API");
@@ -356,7 +406,16 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
       {view === "audit" ? (
         <SgPanel>
           <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Audit</h2>
-          <div className="mt-4 overflow-x-auto">
+          <ul className={`mt-4 space-y-3 md:hidden ${SG_BODY}`}>
+            {audit.map((a) => (
+              <li key={a.createdAt + a.action} className="border border-outline-variant/40 p-4">
+                <p className="text-on-surface-variant">{new Date(a.createdAt).toLocaleString()}</p>
+                <p className="mt-1 text-on-surface">{a.actorLabel}</p>
+                <p className="mt-1 text-on-surface-variant">{a.action}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto md:block">
             <table className={`w-full min-w-[28rem] border-collapse text-left ${SG_BODY}`}>
               <thead>
                 <tr className="border-b border-outline-variant/50">
@@ -378,55 +437,20 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
           </div>
         </SgPanel>
       ) : null}
-    </SgAdminShell>
+    </SocialGamesAdminShell>
   );
 }
 
-function SgAdminShell({ view, children }: { view: SgViewId; children: ReactNode }) {
-  return (
-    <div className="flex min-h-dvh flex-col bg-surface text-on-surface md:flex-row">
-      <aside className="border-b border-outline-variant/40 bg-surface-container-lowest md:flex md:w-56 md:flex-col md:border-b-0 md:border-r">
-        <div className="border-b border-outline-variant/40 px-margin-mobile py-stack-md md:px-4">
-          <p className={`${SG_LABEL}`}>Social Games</p>
-          <p className={`mt-1 ${SG_BODY} text-on-surface`}>Session admin</p>
-        </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-col md:overflow-visible md:p-2">
-          {SG_ADMIN_NAV.map((item) => (
-            <a
-              key={item.id}
-              href={sgAdminHref(item.id)}
-              className={cn(
-                "shrink-0 border px-3 py-2 text-center text-label-md uppercase tracking-wide transition-colors md:text-left",
-                view === item.id
-                  ? "border-primary bg-primary-container/30 text-on-surface"
-                  : "border-outline-variant/50 bg-surface text-on-surface-variant hover:border-outline-variant",
-              )}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-        <div className="mt-auto border-t border-outline-variant/40 p-3">
-          <button
-            type="button"
-            className={`w-full ${SG_CTA_OUTLINE} py-3`}
-            onClick={() => {
-              clearSgAdminToken();
-              window.location.href = withBase("/social-games-admin/login");
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1 px-margin-mobile py-stack-md md:px-margin-desktop md:py-stack-lg">
-        <header className="bold-page-header">
-          <h1>{TITLES[view]}</h1>
-        </header>
-        {children}
-      </main>
-    </div>
-  );
+async function refreshBookingsAfterConfirm(
+  searchQ: { phone: string; name: string; date: string; id: string },
+  loadToday: () => Promise<SgBooking[]>,
+) {
+  const hasFilter = Boolean(searchQ.phone || searchQ.name || searchQ.date || searchQ.id);
+  if (hasFilter) {
+    const q = new URLSearchParams(searchQ as Record<string, string>);
+    return sgAdminApiFetch<SgBooking[]>(`/social-games/admin/bookings/search?${q}`);
+  }
+  return loadToday();
 }
 
 function SgPanel({ children }: { children: ReactNode }) {

@@ -10,7 +10,7 @@ export default function SocialGamesAdminLogin() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <main className="min-h-dvh bg-surface px-margin-mobile py-stack-lg md:flex md:items-center md:justify-center">
+    <main className="min-h-dvh bg-surface px-margin-mobile py-stack-lg pb-[max(1.5rem,env(safe-area-inset-bottom))] md:flex md:items-center md:justify-center">
       <div className="mx-auto w-full max-w-md">
         <header className="bold-page-header">
           <h1>Social Games Admin</h1>
