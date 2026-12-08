@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { AuditService } from "../audit/audit.service";
-import { shanghaiTodayIso } from "../common/shanghai-date";
+import { shanghaiTodayIso, shanghaiTomorrowIso } from "../common/shanghai-date";
 import { DbService } from "../db/db.service";
 
 const BOOKING_STATUSES = ["pending_payment", "paid", "cancelled", "no_show", "checked_in"] as const;
@@ -55,7 +55,7 @@ export class SocialGamesService {
       [today],
     );
     const row = counts.rows[0];
-    const nextSessions = await this.nextSessionsWithPlayers(today);
+    const nextSessions = await this.nextSessionsWithPlayers(today, shanghaiTomorrowIso());
     return {
       todayBookings: Number(row?.today_bookings ?? 0),
       upcomingBookings: Number(row?.upcoming ?? 0),
@@ -64,7 +64,7 @@ export class SocialGamesService {
     };
   }
 
-  async nextSessionsWithPlayers(fromDateIso: string) {
+  async nextSessionsWithPlayers(todayIso: string, throughIso: string) {
     const { rows } = await this.db.query<{
       session_id: string;
       session_date: Date;
@@ -78,10 +78,10 @@ export class SocialGamesService {
        FROM sg_sessions s
        LEFT JOIN sg_bookings b
          ON b.session_id = s.id AND b.booking_status <> 'cancelled'
-       WHERE s.session_date >= $1::date
+       WHERE s.session_date >= $1::date AND s.session_date <= $2::date
        ORDER BY s.session_date, s.session_time, b.guest_name NULLS LAST
        LIMIT 500`,
-      [fromDateIso],
+      [todayIso, throughIso],
     );
     const byId = new Map<
       string,

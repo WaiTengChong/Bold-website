@@ -43,6 +43,12 @@ export type SgDemoAudit = { actorLabel: string; action: string; createdAt: strin
 
 const DEMO_TODAY = "2026-12-08";
 
+function sgDemoTomorrowIso(): string {
+  const d = new Date(`${DEMO_TODAY}T12:00:00+08:00`);
+  d.setDate(d.getDate() + 1);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(d);
+}
+
 const OCCUPIES_SEAT = new Set(["paid", "checked_in"]);
 
 let bookings: SgDemoBooking[] = [
@@ -135,6 +141,17 @@ let bookings: SgDemoBooking[] = [
     sessionId: "2026-12-08-10",
   },
   {
+    id: "SG-2410",
+    date: "2026-12-09",
+    time: "10:00",
+    guestName: "Taylor Ng",
+    dialCode: "853",
+    phone: "66998877",
+    partySize: 2,
+    bookingStatus: "paid",
+    sessionId: "2026-12-09-10",
+  },
+  {
     id: "SG-2390",
     date: "2026-12-13",
     time: "10:00",
@@ -162,6 +179,7 @@ let sessions: SgDemoSession[] = [
   { id: "2026-12-08-10", date: DEMO_TODAY, time: "10:00", capacity: 8, booked: 2, closed: false },
   { id: "2026-12-08-14", date: DEMO_TODAY, time: "14:00", capacity: 8, booked: 4, closed: false },
   { id: "2026-12-08-19", date: DEMO_TODAY, time: "19:00", capacity: 10, booked: 0, closed: false },
+  { id: "2026-12-09-10", date: "2026-12-09", time: "10:00", capacity: 8, booked: 2, closed: false },
   { id: "2026-12-13-10", date: "2026-12-13", time: "10:00", capacity: 8, booked: 3, closed: false },
   { id: "2026-12-14-15", date: "2026-12-14", time: "15:00", capacity: 8, booked: 0, closed: true },
 ];
@@ -232,13 +250,15 @@ export function sgDemoDashboard(): SgDemoDashboard {
 }
 
 export function sgDemoNextSessions(): SgDemoNextSession[] {
+  const tomorrow = sgDemoTomorrowIso();
+  const inWindow = (date: string) => date === DEMO_TODAY || date === tomorrow;
   const active = bookings.filter((b) => b.bookingStatus !== "cancelled");
   const sessionKeys = new Set<string>();
   for (const s of sessions) {
-    if (s.date >= DEMO_TODAY) sessionKeys.add(s.id);
+    if (inWindow(s.date)) sessionKeys.add(s.id);
   }
   for (const b of active) {
-    if (b.date >= DEMO_TODAY) sessionKeys.add(b.sessionId);
+    if (inWindow(b.date)) sessionKeys.add(b.sessionId);
   }
   const ordered = [...sessionKeys]
     .map((id) => {
@@ -344,4 +364,9 @@ if (import.meta.env.DEV) {
   if (sgDemoDashboard().todayBookings < 1) throw new Error("sg-admin-demo-data self-check failed");
   if (sgDemoBookingsToday().length !== sgDemoDashboard().todayBookings) throw new Error("sg-admin-demo-data today mismatch");
   if (sgDemoPendingBookingsToday().length < 4) throw new Error("sg-admin-demo-data pending samples missing");
+  const latest = sgDemoTomorrowIso();
+  for (const s of sgDemoNextSessions()) {
+    if (s.date < DEMO_TODAY || s.date > latest) throw new Error("sg-demo next sessions must be today/tomorrow only");
+  }
+  if (sgDemoNextSessions().some((s) => s.date === "2026-12-13")) throw new Error("sg-demo next sessions leaked future date");
 }
