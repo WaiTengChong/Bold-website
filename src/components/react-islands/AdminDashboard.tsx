@@ -8,6 +8,7 @@ import { useLocale } from "@/lib/use-locale";
 import { withBase } from "@/lib/utils";
 import AdminSidebar from "./AdminSidebar";
 import AdminCms from "./AdminCms";
+import { BoldAuditOps, BoldBookingsOps, BoldMembersOps, BoldSlotsOps } from "./BoldAdminOps";
 import LanguageToggle from "./LanguageToggle";
 
 type Court = {
@@ -103,9 +104,12 @@ function greetingDate() {
 const navKeys: Record<ViewId, MessageKey> = {
   dashboard: "admin.nav.dashboard",
   schedule: "admin.nav.schedule",
+  bookings: "admin.nav.bookings",
+  slots: "admin.nav.slots",
   members: "admin.nav.members",
   content: "admin.nav.content",
   inventory: "admin.nav.inventory",
+  audit: "admin.nav.audit",
   settings: "admin.nav.settings",
 };
 
@@ -116,7 +120,6 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
   const [courts, setCourts] = useState(INITIAL_COURTS);
   const [bookingsOverview, setBookingsOverview] = useState<OverviewBooking[]>([]);
   const [members, setMembers] = useState(INITIAL_MEMBERS);
-  const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [view, setView] = useState<ViewId>(initialView);
   const [guestBookingEnabled, setGuestBookingEnabled] = useState(true);
@@ -134,6 +137,8 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
     role: "staff" as "staff" | "admin",
   });
   const [staffMsg, setStaffMsg] = useState<string | null>(null);
+  const [opsMsg, setOpsMsg] = useState<string | null>(null);
+  const [resetPwd, setResetPwd] = useState({ id: "", password: "" });
 
   useEffect(() => {
     void (async () => {
@@ -217,14 +222,6 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.tier.toLowerCase().includes(q),
-    );
-  }, [members, query]);
 
   const displayCourts = useMemo(() => {
     if (!apiEnabled()) return courts;
@@ -364,6 +361,9 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
         </header>
 
         <div className="mx-auto max-w-container-max space-y-stack-md px-margin-mobile py-stack-md md:px-margin-desktop">
+          {opsMsg ? (
+            <p className="border border-error/40 bg-error-container px-4 py-2 font-body-sm text-on-error-container">{opsMsg}</p>
+          ) : null}
           {view === "dashboard" && (
             <>
               <div>
@@ -454,44 +454,13 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
             </>
           )}
 
-          {view === "members" && (
-            <section className="space-y-stack-sm">
-              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                <h2 className="font-headline-lg-mobile text-headline-lg-mobile text-primary uppercase md:font-headline-lg md:text-headline-lg">
-                  {t("admin.memberMgmt")}
-                </h2>
-                <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4">
-                  <div className="relative min-w-0 flex-1 sm:flex-none">
-                    <input
-                      className="w-full border-b border-primary bg-transparent py-2 pr-4 pl-8 font-label-md text-label-md uppercase outline-none focus:border-primary-container focus:ring-0 sm:w-64"
-                      placeholder={t("admin.searchMembers")}
-                      type="text"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                    <span className="material-symbols-outlined absolute top-2 left-0 text-primary">search</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="border border-primary px-6 py-2 font-bold tracking-wider text-primary uppercase text-label-md transition-all hover:bg-primary hover:text-on-primary"
-                  >
-                    {t("admin.exportList")}
-                  </button>
-                </div>
-              </div>
-              {filtered.length === 0 ? (
-                <div className="flex flex-col items-center border border-dashed border-outline-variant px-4 py-12 text-center">
-                  <span className="material-symbols-outlined mb-3 text-outline">group_off</span>
-                  <p className="font-headline-sm text-headline-sm text-primary uppercase">{t("admin.noMembers")}</p>
-                  <p className="font-body-md text-body-md mt-2 max-w-sm text-on-surface-variant">
-                    {t("admin.noMembersHint")}
-                  </p>
-                </div>
-              ) : (
-                <MemberTable members={filtered} />
-              )}
-            </section>
-          )}
+          {view === "bookings" && <BoldBookingsOps onMsg={setOpsMsg} />}
+
+          {view === "slots" && <BoldSlotsOps onMsg={setOpsMsg} />}
+
+          {view === "audit" && <BoldAuditOps />}
+
+          {view === "members" && <BoldMembersOps />}
 
           {view === "content" && <AdminCms />}
 
@@ -673,6 +642,58 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
                       <p className="font-body-sm text-primary">{t("admin.staff.create")} ✓</p>
                     )}
                   </form>
+                </div>
+              )}
+              {isAdmin() && apiEnabled() && (
+                <div className="mt-stack-md space-y-4 border border-outline-variant bg-surface-container-lowest p-stack-md">
+                  <h3 className="font-label-md text-label-md uppercase text-primary">Reset admin password</h3>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="auth-field">
+                      <label className="auth-label">Admin account</label>
+                      <select
+                        className="auth-input auth-select"
+                        value={resetPwd.id}
+                        onChange={(e) => setResetPwd((r) => ({ ...r, id: e.target.value }))}
+                      >
+                        <option value="">Select…</option>
+                        {staffList
+                          .filter((s) => s.role === "admin")
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              +{s.dialCode} {s.phone}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <div className="auth-field">
+                      <input
+                        type="password"
+                        className="auth-input"
+                        placeholder={t("auth.password")}
+                        value={resetPwd.password}
+                        onChange={(e) => setResetPwd((r) => ({ ...r, password: e.target.value }))}
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <button
+                        type="button"
+                        className="auth-submit"
+                        onClick={async () => {
+                          try {
+                            await staffApiFetch(`/admin/staff/${resetPwd.id}/password`, {
+                              method: "PATCH",
+                              body: JSON.stringify({ password: resetPwd.password }),
+                            });
+                            setOpsMsg("Password updated");
+                          } catch (e) {
+                            setOpsMsg(e instanceof Error ? e.message : "Update failed");
+                          }
+                        }}
+                      >
+                        Set password
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </section>

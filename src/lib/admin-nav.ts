@@ -1,25 +1,29 @@
 import { withBase } from "@/lib/utils";
 
 export const ADMIN_NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "bookings", label: "Bookings" },
-  { id: "slots", label: "Slots" },
-  { id: "members", label: "Users" },
-  { id: "content", label: "Content" },
-  { id: "audit", label: "Audit" },
-  { id: "settings", label: "Settings" },
+  { id: "dashboard", label: "DASHBOARD", icon: "dashboard" },
+  { id: "schedule", label: "SCHEDULE", icon: "calendar_today" },
+  { id: "bookings", label: "BOOKINGS", icon: "book_online" },
+  { id: "slots", label: "SLOTS", icon: "event_busy" },
+  { id: "members", label: "MEMBERS", icon: "groups" },
+  { id: "content", label: "CONTENT", icon: "photo_library" },
+  { id: "inventory", label: "INVENTORY", icon: "storefront" },
+  { id: "audit", label: "AUDIT", icon: "history" },
+  { id: "settings", label: "SETTINGS", icon: "settings" },
 ] as const;
 
 export type ViewId = (typeof ADMIN_NAV_ITEMS)[number]["id"];
 
 export const ADMIN_TITLES: Record<ViewId, string> = {
-  dashboard: "BOLD Console",
-  bookings: "Bookings",
-  slots: "Slots",
-  members: "Users",
-  content: "Content",
-  audit: "Audit log",
-  settings: "Settings",
+  dashboard: "DASHBOARD",
+  schedule: "SCHEDULE",
+  bookings: "BOOKINGS",
+  slots: "SLOTS",
+  members: "MEMBERS",
+  content: "CONTENT",
+  inventory: "INVENTORY",
+  audit: "AUDIT",
+  settings: "SETTINGS",
 };
 
 export function adminHref(id: ViewId) {

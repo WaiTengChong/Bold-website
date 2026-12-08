@@ -15,9 +15,12 @@ type Props = {
 const navKeys: Record<ViewId, MessageKey> = {
   dashboard: "admin.nav.dashboard",
   schedule: "admin.nav.schedule",
+  bookings: "admin.nav.bookings",
+  slots: "admin.nav.slots",
   members: "admin.nav.members",
   content: "admin.nav.content",
   inventory: "admin.nav.inventory",
+  audit: "admin.nav.audit",
   settings: "admin.nav.settings",
 };
 
