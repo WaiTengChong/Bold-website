@@ -19,7 +19,7 @@ import {
 } from "@/lib/social-games-demo-slots";
 import { useLocale } from "@/lib/use-locale";
 
-type View = "landing" | "form" | "payment" | "success" | "lookup";
+type View = "landing" | "form" | "payment" | "success";
 
 type ApiSessionRow = {
   id: string;
@@ -204,15 +204,7 @@ function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string })
   );
 }
 
-function LandingView({
-  onBook,
-  onLookup,
-  lookupLabel,
-}: {
-  onBook: () => void;
-  onLookup: () => void;
-  lookupLabel: string;
-}) {
+function LandingView({ onBook }: { onBook: () => void }) {
   const [soundMuted, setSoundMuted] = useState(true);
   const [landingVideoSrc, setLandingVideoSrc] = useState<string>(VIDEOS.socialGamesLanding);
 
@@ -259,13 +251,6 @@ function LandingView({
         >
           <span>Book Social Games</span>
           <span className="ml-2 inline-block font-bold text-[30px] leading-none md:text-[36px]">→</span>
-        </button>
-        <button
-          type="button"
-          onClick={onLookup}
-          className="sg-font-body mt-4 text-sm font-light text-white/90 underline decoration-white/50 underline-offset-4 hover:text-white"
-        >
-          {lookupLabel}
         </button>
       </div>
     </section>
@@ -443,7 +428,7 @@ export default function SocialGamesFlow() {
   const [transferReminderOpen, setTransferReminderOpen] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
-  const [lookupId, setLookupId] = useState("");
+  const [lookupOpen, setLookupOpen] = useState(false);
   const [lookupPhone, setLookupPhone] = useState("");
   const [lookupResults, setLookupResults] = useState<SgGuestOrder[] | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
@@ -547,87 +532,33 @@ export default function SocialGamesFlow() {
     setView("success");
   }
 
-  if (view === "landing") {
-    return (
-      <LandingView
-        onBook={() => setView("form")}
-        onLookup={() => setView("lookup")}
-        lookupLabel={t("socialGames.landing.lookup")}
-      />
-    );
-  }
+  const lookupModal = lookupOpen ? (
+    <OrderLookupModal
+      t={t}
+      locale={locale}
+      inputClass={inputClass}
+      phone={lookupPhone}
+      onPhoneChange={setLookupPhone}
+      busy={lookupBusy}
+      results={lookupResults}
+      onClose={() => {
+        setLookupOpen(false);
+        setLookupResults(null);
+        setLookupPhone("");
+      }}
+      onSearch={() => {
+        void (async () => {
+          setLookupBusy(true);
+          const rows = await sgLookupOrders({ phone: lookupPhone });
+          setLookupResults(rows ?? []);
+          setLookupBusy(false);
+        })();
+      }}
+    />
+  ) : null;
 
-  if (view === "lookup") {
-    return (
-      <div className={SG_FLOW_SHELL_NARROW}>
-        <header className="bold-page-header">
-          <h1>{t("socialGames.lookup.title")}</h1>
-          <p>{t("socialGames.lookup.subtitle")}</p>
-        </header>
-        <div className="space-y-4 border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
-          {!apiEnabled() ? (
-            <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.apiOff")}</p>
-          ) : (
-            <>
-              <Field label={t("socialGames.lookup.orderId")} htmlFor="sg-lookup-id">
-                <input id="sg-lookup-id" className={inputClass} value={lookupId} onChange={(e) => setLookupId(e.target.value)} />
-              </Field>
-              <Field label={t("socialGames.lookup.phone")} htmlFor="sg-lookup-phone">
-                <input
-                  id="sg-lookup-phone"
-                  type="tel"
-                  className={inputClass}
-                  value={lookupPhone}
-                  onChange={(e) => setLookupPhone(e.target.value)}
-                />
-              </Field>
-              <button
-                type="button"
-                disabled={lookupBusy || (!lookupId.trim() && !lookupPhone.trim())}
-                className={`w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
-                onClick={() => {
-                  void (async () => {
-                    setLookupBusy(true);
-                    const rows = await sgLookupOrders({ id: lookupId, phone: lookupPhone });
-                    setLookupResults(rows ?? []);
-                    setLookupBusy(false);
-                  })();
-                }}
-              >
-                {t("socialGames.lookup.search")}
-              </button>
-              {lookupResults ? (
-                lookupResults.length === 0 ? (
-                  <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.empty")}</p>
-                ) : (
-                  <ul className={`space-y-3 ${SG_BODY}`}>
-                    {lookupResults.map((o) => (
-                      <li key={o.id} className="border border-outline-variant/40 p-4">
-                        <p className="font-normal text-on-surface">{o.id}</p>
-                        <p className="text-on-surface-variant">
-                          {o.date} · {o.time} · {o.partySize} {locale === "zh" ? "人" : "ppl"}
-                        </p>
-                        <p className="text-primary">{locale === "zh" ? o.bookingStatusLabelZh : o.bookingStatus}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : null}
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setLookupResults(null);
-              setView("landing");
-            }}
-            className={`w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface`}
-          >
-            {t("socialGames.lookup.back")}
-          </button>
-        </div>
-      </div>
-    );
+  if (view === "landing") {
+    return <LandingView onBook={() => setView("form")} />;
   }
 
   if (view === "success") {
@@ -646,10 +577,9 @@ export default function SocialGamesFlow() {
             resetBooking();
             setView("landing");
           }}
-          onLookup={() => {
-            setView("lookup");
-          }}
+          onLookup={() => setLookupOpen(true)}
         />
+        {lookupModal}
       </div>
     );
   }
@@ -766,10 +696,23 @@ export default function SocialGamesFlow() {
 
   return (
     <div className={SG_FORM_SHELL}>
-      <header className="bold-page-header">
-        <h1>{t("socialGames.form.title")}</h1>
-        <p>{t("socialGames.form.subtitle")}</p>
-      </header>
+      <div className="relative">
+        <button
+          type="button"
+          className={`absolute right-0 top-0 z-10 border border-outline-variant/60 bg-surface px-3 py-2 ${SG_BODY} text-primary`}
+          onClick={() => {
+            setLookupResults(null);
+            setLookupPhone("");
+            setLookupOpen(true);
+          }}
+        >
+          {t("socialGames.form.lookupCta")}
+        </button>
+        <header className="bold-page-header pr-[7.5rem]">
+          <h1>{t("socialGames.form.title")}</h1>
+          <p>{t("socialGames.form.subtitle")}</p>
+        </header>
+      </div>
 
       <div className="border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
         <SocialGamesGallery t={t} />
@@ -938,6 +881,93 @@ export default function SocialGamesFlow() {
             </div>
           </form>
         )}
+      </div>
+      {lookupModal}
+    </div>
+  );
+}
+
+function OrderLookupModal({
+  t,
+  locale,
+  inputClass,
+  phone,
+  onPhoneChange,
+  busy,
+  results,
+  onClose,
+  onSearch,
+}: {
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  locale: "en" | "zh";
+  inputClass: string;
+  phone: string;
+  onPhoneChange: (v: string) => void;
+  busy: boolean;
+  results: SgGuestOrder[] | null;
+  onClose: () => void;
+  onSearch: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" role="presentation">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sg-order-lookup-title"
+        className="sg-admin-page-enter w-full max-w-md border border-outline-variant/40 bg-surface p-margin-mobile md:p-8"
+      >
+        <h2 id="sg-order-lookup-title" className="sg-font-heading font-display text-headline-md uppercase text-primary">
+          {t("socialGames.lookup.title")}
+        </h2>
+        <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.subtitlePhone")}</p>
+        {!apiEnabled() ? (
+          <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.apiOff")}</p>
+        ) : (
+          <>
+            <Field label={t("socialGames.lookup.phone")} htmlFor="sg-lookup-phone-modal">
+              <input
+                id="sg-lookup-phone-modal"
+                type="tel"
+                autoComplete="tel-national"
+                className={inputClass}
+                value={phone}
+                onChange={(e) => onPhoneChange(e.target.value)}
+              />
+            </Field>
+            <button
+              type="button"
+              disabled={busy || !stripPhone(phone)}
+              className={`mt-4 w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
+              onClick={onSearch}
+            >
+              {t("socialGames.lookup.search")}
+            </button>
+            {results ? (
+              results.length === 0 ? (
+                <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.empty")}</p>
+              ) : (
+                <ul className={`mt-4 space-y-3 ${SG_BODY}`}>
+                  {results.map((o) => (
+                    <li key={o.id} className="border border-outline-variant/40 p-4">
+                      <p className="font-normal text-on-surface">{o.id}</p>
+                      <p className="text-on-surface-variant">
+                        {o.date} · {o.time} · {o.partySize} {locale === "zh" ? "人" : "ppl"}
+                      </p>
+                      <p className="text-primary">{locale === "zh" ? o.bookingStatusLabelZh : o.bookingStatus}</p>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : null}
+          </>
+        )}
+        <button
+          type="button"
+          className={`mt-stack-md w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface`}
+          onClick={onClose}
+        >
+          {t("socialGames.lookup.close")}
+        </button>
       </div>
     </div>
   );
