@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { SG_ADMIN_NAV, sgAdminDemoHref, sgAdminDemoLoginHref, type SgViewId } from "@/lib/sg-admin-demo-nav";
+import { useEffect, useState, type ReactNode } from "react";
+import { sgAdminDemoHref, sgAdminDemoLoginHref, type SgViewId } from "@/lib/sg-admin-demo-nav";
 import { clearSgAdminDemoSession, isSgAdminDemoLoggedIn } from "@/lib/sg-admin-demo-auth";
 import {
   sgDemoAddSession,
@@ -19,33 +19,25 @@ import {
   type SgDemoGuest,
   type SgDemoSession,
 } from "@/lib/sg-admin-demo-data";
-import {
-  AdminContent,
-  AdminMain,
-  AdminShell,
-  AdminSidebar,
-  AdminTopBar,
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Input,
-  Kpi,
-  KpiGrid,
-  Table,
-  Td,
-  Th,
-} from "@/components/ui/admin-primitives";
+import { SocialGamesAdminShell } from "@/components/react-islands/SocialGamesAdminShell";
 import { SocialGamesDemoPaymentBoard } from "@/components/react-islands/SocialGamesDemoPaymentBoard";
-import { cn } from "@/lib/utils";
+import {
+  SG_BODY,
+  SG_CTA,
+  SG_CTA_OUTLINE,
+  SG_INPUT,
+  SG_LABEL,
+  SG_PANEL,
+  SG_TOUCH,
+} from "@/lib/social-games-ui-classes";
 
-const TITLES: Record<SgViewId, string> = {
-  dashboard: "Social Games Admin (demo)",
-  bookings: "Bookings",
-  slots: "Sessions",
-  members: "Guests",
-  content: "Content",
-  audit: "Audit log",
+const demoShellProps = {
+  hrefFor: sgAdminDemoHref,
+  brandDetail: "Session admin · demo",
+  onSignOut: () => {
+    clearSgAdminDemoSession();
+    window.location.href = sgAdminDemoLoginHref();
+  },
 };
 
 export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
@@ -79,258 +71,286 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
     if (v === "audit") setAudit(sgDemoAudit());
   }
 
-  if (!authOk) return null;
+  if (!authOk) {
+    return (
+      <SocialGamesAdminShell view={view} {...demoShellProps}>
+        <p className={SG_BODY}>Loading…</p>
+      </SocialGamesAdminShell>
+    );
+  }
 
   return (
-    <AdminShell>
-      <AdminSidebar>
-        <div className="border-b border-zinc-200 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Social Games</p>
-          <p className="text-sm font-semibold">Session admin · demo</p>
+    <SocialGamesAdminShell view={view} {...demoShellProps}>
+      <p className={`mb-stack-md border border-dashed border-outline-variant/50 bg-surface px-4 py-3 ${SG_BODY} text-on-surface-variant`}>
+        Static demo — sample data in browser memory only. No API or database.
+      </p>
+      {msg ? <p className={`mb-stack-md ${SG_BODY} text-primary`}>{msg}</p> : null}
+
+      {view === "dashboard" && dash ? (
+        <div className="grid gap-stack-md sm:grid-cols-3">
+          <Kpi label="Today's bookings" value={dash.todayBookings} />
+          <Kpi label="Upcoming" value={dash.upcomingBookings} />
+          <Kpi label="Guests" value={dash.userCount} />
         </div>
-        <nav className="flex flex-1 flex-col gap-1 p-2">
-          {SG_ADMIN_NAV.map((item) => (
-            <a
-              key={item.id}
-              href={sgAdminDemoHref(item.id)}
-              className={cn(
-                "rounded-md px-3 py-2 text-sm font-medium",
-                view === item.id ? "bg-zinc-900 text-white" : "text-zinc-700 hover:bg-zinc-100",
-              )}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-        <motionSignOut />
-      </AdminSidebar>
-      <AdminMain>
-        <AdminTopBar title={TITLES[view]} />
-        <AdminContent>
-          <p className="mb-4 rounded-md border border-dashed border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-600">
-            Static demo — sample data in browser memory only. No API or database.
-          </p>
-          {msg ? <p className="mb-3 text-sm text-emerald-700">{msg}</p> : null}
+      ) : null}
 
-          {view === "dashboard" && dash ? (
-            <KpiGrid>
-              <Kpi label="Today's bookings" value={dash.todayBookings} />
-              <Kpi label="Upcoming" value={dash.upcomingBookings} />
-              <Kpi label="Guests" value={dash.userCount} />
-            </KpiGrid>
-          ) : null}
-
-          {view === "bookings" ? (
-            <div className="space-y-4">
-              <Card>
-                <CardHeader title="Search" />
-                <div className="grid gap-2 p-4 sm:grid-cols-4">
-                  <Input placeholder="Phone" value={searchQ.phone} onChange={(e) => setSearchQ((s) => ({ ...s, phone: e.target.value }))} />
-                  <Input placeholder="Name" value={searchQ.name} onChange={(e) => setSearchQ((s) => ({ ...s, name: e.target.value }))} />
-                  <Input type="date" value={searchQ.date} onChange={(e) => setSearchQ((s) => ({ ...s, date: e.target.value }))} />
-                  <Input placeholder="ID" value={searchQ.id} onChange={(e) => setSearchQ((s) => ({ ...s, id: e.target.value }))} />
-                </div>
-                <div className="flex flex-wrap gap-2 px-4 pb-4">
-                  <Button
-                    onClick={() => {
-                      setBookings(sgDemoSearchBookings(searchQ));
-                    }}
-                  >
-                    Search
-                  </Button>
-                  <Button variant="outline" onClick={() => setBookings(sgDemoBookingsToday())}>
-                    Today
-                  </Button>
-                </div>
-              </Card>
-              <div className="sg-flow rounded-none border border-outline-variant/40 bg-surface p-1 md:p-2">
-                <header className="bold-page-header px-margin-mobile pt-stack-md md:px-6">
-                  <h1>Payment confirmation</h1>
-                  <p>Demo display for bank-transfer 確認收款 walkthrough</p>
-                </header>
-                <div className="px-margin-mobile pb-stack-md md:px-6">
-                  <SocialGamesDemoPaymentBoard
-                    bookings={bookings}
-                    onChange={() => setBookings(sgDemoBookingsToday())}
-                    onMessage={setMsg}
-                  />
-                </div>
-              </div>
+      {view === "bookings" ? (
+        <div className="space-y-stack-md">
+          <SgPanel>
+            <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Search</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <SgField label="Phone">
+                <input className={SG_INPUT} placeholder="Phone" value={searchQ.phone} onChange={(e) => setSearchQ((s) => ({ ...s, phone: e.target.value }))} />
+              </SgField>
+              <SgField label="Name">
+                <input className={SG_INPUT} placeholder="Name" value={searchQ.name} onChange={(e) => setSearchQ((s) => ({ ...s, name: e.target.value }))} />
+              </SgField>
+              <SgField label="Date">
+                <input type="date" className={SG_INPUT} value={searchQ.date} onChange={(e) => setSearchQ((s) => ({ ...s, date: e.target.value }))} />
+              </SgField>
+              <SgField label="ID">
+                <input className={SG_INPUT} placeholder="Order id" value={searchQ.id} onChange={(e) => setSearchQ((s) => ({ ...s, id: e.target.value }))} />
+              </SgField>
             </div>
-          ) : null}
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <button type="button" className={`w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`} onClick={() => setBookings(sgDemoSearchBookings(searchQ))}>
+                Search
+              </button>
+              <button type="button" className={`w-full sm:w-auto ${SG_CTA_OUTLINE} ${SG_TOUCH}`} onClick={() => setBookings(sgDemoBookingsToday())}>
+                Today
+              </button>
+            </div>
+          </SgPanel>
+          <SgPanel>
+            <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Payment confirmation</h2>
+            <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>Demo display for bank-transfer 確認收款 walkthrough</p>
+            <div className="mt-4">
+              <SocialGamesDemoPaymentBoard bookings={bookings} onChange={() => setBookings(sgDemoBookingsToday())} onMessage={setMsg} />
+            </div>
+          </SgPanel>
+        </div>
+      ) : null}
 
-          {view === "slots" ? (
-            <Card>
-              <CardHeader title="Sessions" description="Add dates, close sessions, change capacity (demo — in memory)" />
-              <div className="grid gap-2 p-4 sm:grid-cols-5">
-                <Input placeholder="Session id" value={sessionForm.id} onChange={(e) => setSessionForm((s) => ({ ...s, id: e.target.value }))} />
-                <Input type="date" value={sessionForm.date} onChange={(e) => setSessionForm((s) => ({ ...s, date: e.target.value }))} />
-                <Input value={sessionForm.time} onChange={(e) => setSessionForm((s) => ({ ...s, time: e.target.value }))} />
-                <Input
-                  type="number"
-                  value={sessionForm.capacity}
-                  onChange={(e) => setSessionForm((s) => ({ ...s, capacity: Number(e.target.value) }))}
-                />
-                <Button
+      {view === "slots" ? (
+        <SgPanel>
+          <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Sessions</h2>
+          <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>Add dates, close sessions, change capacity (demo — in memory)</p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <input className={SG_INPUT} placeholder="Session id" value={sessionForm.id} onChange={(e) => setSessionForm((s) => ({ ...s, id: e.target.value }))} />
+            <input type="date" className={SG_INPUT} value={sessionForm.date} onChange={(e) => setSessionForm((s) => ({ ...s, date: e.target.value }))} />
+            <input className={SG_INPUT} value={sessionForm.time} onChange={(e) => setSessionForm((s) => ({ ...s, time: e.target.value }))} />
+            <input type="number" className={SG_INPUT} value={sessionForm.capacity} onChange={(e) => setSessionForm((s) => ({ ...s, capacity: Number(e.target.value) }))} />
+            <button
+              type="button"
+              className={`${SG_CTA} ${SG_TOUCH} sm:col-span-2 lg:col-span-1`}
+              onClick={() => {
+                sgDemoAddSession(sessionForm);
+                setSessions(sgDemoSessions());
+                setMsg("Session added (demo)");
+              }}
+            >
+              Add session
+            </button>
+          </div>
+          <ul className={`mt-stack-md space-y-3 md:hidden ${SG_BODY}`}>
+            {sessions.map((s) => (
+              <li key={s.id} className="border border-outline-variant/40 p-4">
+                <p className="text-on-surface">{s.id}</p>
+                <p className="mt-1 text-on-surface-variant">
+                  {s.date} · {s.time}
+                </p>
+                <p className="mt-1 text-on-surface-variant">
+                  Cap {s.capacity} · Booked {s.booked}
+                </p>
+                <button
+                  type="button"
+                  className={`mt-3 w-full ${SG_CTA_OUTLINE} ${SG_TOUCH}`}
                   onClick={() => {
-                    sgDemoAddSession(sessionForm);
+                    sgDemoToggleSessionClosed(s.id);
                     setSessions(sgDemoSessions());
-                    setMsg("Session added (demo)");
                   }}
                 >
-                  Add session
-                </Button>
-              </div>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>ID</Th>
-                    <Th>Date</Th>
-                    <Th>Cap</Th>
-                    <Th>Booked</Th>
-                    <Th />
+                  {s.closed ? "Open" : "Close"}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-stack-md hidden overflow-x-auto md:block">
+            <table className={`w-full min-w-[32rem] border-collapse text-left ${SG_BODY}`}>
+              <thead>
+                <tr className="border-b border-outline-variant/50">
+                  <th className={`py-3 pr-4 ${SG_LABEL}`}>ID</th>
+                  <th className={`py-3 pr-4 ${SG_LABEL}`}>Date</th>
+                  <th className={`py-3 pr-4 ${SG_LABEL}`}>Cap</th>
+                  <th className={`py-3 pr-4 ${SG_LABEL}`}>Booked</th>
+                  <th className={`py-3 ${SG_LABEL}`} />
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.map((s) => (
+                  <tr key={s.id} className="border-b border-outline-variant/30">
+                    <td className="py-3 pr-4">{s.id}</td>
+                    <td className="py-3 pr-4">
+                      {s.date} {s.time}
+                    </td>
+                    <td className="py-3 pr-4">{s.capacity}</td>
+                    <td className="py-3 pr-4">{s.booked}</td>
+                    <td className="py-3">
+                      <button
+                        type="button"
+                        className={SG_CTA_OUTLINE}
+                        onClick={() => {
+                          sgDemoToggleSessionClosed(s.id);
+                          setSessions(sgDemoSessions());
+                        }}
+                      >
+                        {s.closed ? "Open" : "Close"}
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((s) => (
-                    <tr key={s.id}>
-                      <Td>{s.id}</Td>
-                      <Td>
-                        {s.date} {s.time}
-                      </Td>
-                      <Td>{s.capacity}</Td>
-                      <Td>{s.booked}</Td>
-                      <Td>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            sgDemoToggleSessionClosed(s.id);
-                            setSessions(sgDemoSessions());
-                          }}
-                        >
-                          {s.closed ? "Open" : "Close"}
-                        </Button>
-                      </Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </Card>
-          ) : null}
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SgPanel>
+      ) : null}
 
-          {view === "members" ? (
-            <Card>
-              <CardHeader title="Guest lookup" />
-              <div className="p-4">
-                <Input value={guestQ} onChange={(e) => setGuestQ(e.target.value)} placeholder="Phone or name" />
-                <Button
-                  className="mt-2"
-                  onClick={() => {
-                    setGuests(sgDemoGuests(guestQ));
-                  }}
-                >
-                  Search
-                </Button>
-              </div>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Name</Th>
-                    <Th>Phone</Th>
+      {view === "members" ? (
+        <SgPanel>
+          <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Guest lookup</h2>
+          <input className={`mt-4 ${SG_INPUT}`} value={guestQ} onChange={(e) => setGuestQ(e.target.value)} placeholder="Phone or name" />
+          <button type="button" className={`mt-3 w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`} onClick={() => setGuests(sgDemoGuests(guestQ))}>
+            Search
+          </button>
+          <ul className={`mt-stack-md space-y-3 md:hidden ${SG_BODY}`}>
+            {guests.map((g, i) => (
+              <li key={i} className="border border-outline-variant/40 p-4">
+                <p className="text-on-surface">{g.displayName}</p>
+                <p className="mt-1 text-on-surface-variant">
+                  +{g.dialCode} {g.phone}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-stack-md hidden overflow-x-auto md:block">
+            <table className={`w-full border-collapse ${SG_BODY}`}>
+              <thead>
+                <tr className="border-b border-outline-variant/50">
+                  <th className={`py-3 pr-4 text-left ${SG_LABEL}`}>Name</th>
+                  <th className={`py-3 text-left ${SG_LABEL}`}>Phone</th>
+                </tr>
+              </thead>
+              <tbody>
+                {guests.map((g, i) => (
+                  <tr key={i} className="border-b border-outline-variant/30">
+                    <td className="py-3 pr-4">{g.displayName}</td>
+                    <td className="py-3">
+                      +{g.dialCode} {g.phone}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {guests.map((g, i) => (
-                    <tr key={i}>
-                      <Td>{g.displayName}</Td>
-                      <Td>
-                        +{g.dialCode} {g.phone}
-                      </Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </Card>
-          ) : null}
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SgPanel>
+      ) : null}
 
-          {view === "content" ? (
-            <Card>
-              <CardHeader title="Draft → publish" description="Draft hidden on /social-games until publish (live UAT only)" />
-              <textarea
-                className="m-4 min-h-48 w-[calc(100%-2rem)] rounded-md border border-zinc-300 p-3 font-mono text-xs"
-                value={contentDraft}
-                onChange={(e) => setContentDraft(e.target.value)}
-              />
-              <div className="flex gap-2 px-4 pb-4">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    try {
-                      const payload = JSON.parse(contentDraft) as Record<string, unknown>;
-                      sgDemoSaveContentDraft(payload);
-                      setMsg("Draft saved (demo)");
-                    } catch {
-                      setMsg(null);
-                      window.alert("Invalid JSON");
-                    }
-                  }}
-                >
-                  Save draft
-                </Button>
-                <Button
-                  onClick={() => {
-                    sgDemoPublishContent();
-                    setMsg("Published (demo — no guest API)");
-                  }}
-                >
-                  Publish
-                </Button>
-              </div>
-            </Card>
-          ) : null}
+      {view === "content" ? (
+        <SgPanel>
+          <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Draft → publish</h2>
+          <p className={`mt-2 ${SG_BODY} text-on-surface-variant`}>Draft hidden on /social-games until publish (live UAT only)</p>
+          <textarea
+            className="mt-4 min-h-48 w-full border border-outline-variant/60 bg-surface p-4 font-mono text-xs outline-none focus:border-primary"
+            value={contentDraft}
+            onChange={(e) => setContentDraft(e.target.value)}
+          />
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              className={`w-full sm:w-auto ${SG_CTA_OUTLINE} ${SG_TOUCH}`}
+              onClick={() => {
+                try {
+                  const payload = JSON.parse(contentDraft) as Record<string, unknown>;
+                  sgDemoSaveContentDraft(payload);
+                  setMsg("Draft saved (demo)");
+                } catch {
+                  setMsg(null);
+                  window.alert("Invalid JSON");
+                }
+              }}
+            >
+              Save draft
+            </button>
+            <button
+              type="button"
+              className={`w-full sm:w-auto ${SG_CTA} ${SG_TOUCH}`}
+              onClick={() => {
+                sgDemoPublishContent();
+                setMsg("Published (demo — no guest API)");
+              }}
+            >
+              Publish
+            </button>
+          </div>
+        </SgPanel>
+      ) : null}
 
-          {view === "audit" ? (
-            <Card>
-              <CardHeader title="Audit" />
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>When</Th>
-                    <Th>Who</Th>
-                    <Th>Action</Th>
+      {view === "audit" ? (
+        <SgPanel>
+          <h2 className="sg-font-heading font-display text-headline-sm uppercase text-primary">Audit</h2>
+          <ul className={`mt-4 space-y-3 md:hidden ${SG_BODY}`}>
+            {audit.map((a) => (
+              <li key={a.createdAt + a.action} className="border border-outline-variant/40 p-4">
+                <p className="text-on-surface-variant">{new Date(a.createdAt).toLocaleString()}</p>
+                <p className="mt-1 text-on-surface">{a.actorLabel}</p>
+                <p className="mt-1 text-on-surface-variant">{a.action}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto md:block">
+            <table className={`w-full min-w-[28rem] border-collapse text-left ${SG_BODY}`}>
+              <thead>
+                <tr className="border-b border-outline-variant/50">
+                  <th className={`py-3 pr-4 ${SG_LABEL}`}>When</th>
+                  <th className={`py-3 pr-4 ${SG_LABEL}`}>Who</th>
+                  <th className={`py-3 ${SG_LABEL}`}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audit.map((a) => (
+                  <tr key={a.createdAt + a.action} className="border-b border-outline-variant/30">
+                    <td className="py-3 pr-4">{new Date(a.createdAt).toLocaleString()}</td>
+                    <td className="py-3 pr-4">{a.actorLabel}</td>
+                    <td className="py-3">{a.action}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {audit.map((a) => (
-                    <tr key={a.createdAt + a.action}>
-                      <Td>{new Date(a.createdAt).toLocaleString()}</Td>
-                      <Td>{a.actorLabel}</Td>
-                      <Td>{a.action}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </Card>
-          ) : null}
-        </AdminContent>
-      </AdminMain>
-    </AdminShell>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SgPanel>
+      ) : null}
+    </SocialGamesAdminShell>
   );
 }
 
-function motionSignOut() {
+function SgPanel({ children }: { children: ReactNode }) {
+  return <section className={SG_PANEL}>{children}</section>;
+}
+
+function SgField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="border-t border-zinc-200 p-3">
-      <Button
-        variant="ghost"
-        className="w-full"
-        onClick={() => {
-          clearSgAdminDemoSession();
-          window.location.href = sgAdminDemoLoginHref();
-        }}
-      >
-        Sign out
-      </Button>
+    <label className="block min-w-0">
+      <span className={`mb-2 block ${SG_LABEL}`}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Kpi({ label, value }: { label: string; value: number }) {
+  return (
+    <div className={SG_PANEL}>
+      <p className={SG_LABEL}>{label}</p>
+      <p className="sg-font-heading mt-2 font-display text-display-md text-primary">{value}</p>
     </div>
   );
 }
