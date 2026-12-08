@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { apiEnabled, staffApiFetch } from "@/lib/api-client";
 
 type Booking = {
@@ -338,6 +338,84 @@ export function BoldSlotsOps({ onMsg }: { onMsg: (m: string | null) => void }) {
         />
       </div>
     </Panel>
+  );
+}
+
+export function BoldMembersOps() {
+  const [members, setMembers] = useState<
+    { id: string; surname: string; givenName: string; dialCode: string; phone: string }[]
+  >([]);
+  const [memberQ, setMemberQ] = useState("");
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!apiEnabled()) return;
+    void staffApiFetch<typeof members>("/admin/members")
+      .then((rows) => {
+        setMembers(rows);
+        setLoadErr(null);
+      })
+      .catch((e) => setLoadErr(e instanceof Error ? e.message : "Load failed"));
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = memberQ.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter(
+      (m) =>
+        m.phone.includes(q) ||
+        m.dialCode.includes(q) ||
+        `${m.surname}${m.givenName}`.toLowerCase().includes(q.replace(/\s/g, "")) ||
+        `${m.surname} ${m.givenName}`.toLowerCase().includes(q),
+    );
+  }, [members, memberQ]);
+
+  if (!apiEnabled()) {
+    return <p className="font-body-md text-on-surface-variant">API not configured.</p>;
+  }
+
+  return (
+    <section className="space-y-stack-sm">
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <h2 className="font-headline-lg-mobile text-headline-lg-mobile text-primary uppercase md:font-headline-lg md:text-headline-lg">
+          Member users (BOLD)
+        </h2>
+        <div className="relative min-w-0 flex-1 sm:max-w-xs md:flex-none">
+          <input
+            className="w-full border-b border-primary bg-transparent py-2 pr-4 pl-8 font-label-md text-label-md outline-none focus:border-primary-container"
+            placeholder="Search phone or name"
+            type="search"
+            value={memberQ}
+            onChange={(e) => setMemberQ(e.target.value)}
+          />
+          <span className="material-symbols-outlined absolute top-2 left-0 text-primary">search</span>
+        </div>
+      </div>
+      {loadErr ? <p className="font-body-sm text-error">{loadErr}</p> : null}
+      <AdminDataTable
+        head={["Name", "Phone"]}
+        rows={
+          filtered.length === 0 ? (
+            <tr>
+              <td colSpan={2} className="px-4 py-8 text-center font-body-md text-on-surface-variant">
+                {members.length === 0 ? "No members loaded." : "No matches."}
+              </td>
+            </tr>
+          ) : (
+            filtered.map((m) => (
+              <tr key={m.id} className="hover:bg-surface-container-low">
+                <td className="px-4 py-4 font-medium text-primary">
+                  {[m.surname, m.givenName].filter(Boolean).join(" ") || "—"}
+                </td>
+                <td className="px-4 py-4 font-mono text-sm">
+                  +{m.dialCode} {m.phone}
+                </td>
+              </tr>
+            ))
+          )
+        }
+      />
+    </section>
   );
 }
 

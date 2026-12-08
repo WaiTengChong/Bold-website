@@ -8,7 +8,7 @@ import { useLocale } from "@/lib/use-locale";
 import { withBase } from "@/lib/utils";
 import AdminSidebar from "./AdminSidebar";
 import AdminCms from "./AdminCms";
-import { BoldAuditOps, BoldBookingsOps, BoldSlotsOps } from "./BoldAdminOps";
+import { BoldAuditOps, BoldBookingsOps, BoldMembersOps, BoldSlotsOps } from "./BoldAdminOps";
 import LanguageToggle from "./LanguageToggle";
 
 type Court = {
@@ -120,7 +120,6 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
   const [courts, setCourts] = useState(INITIAL_COURTS);
   const [bookingsOverview, setBookingsOverview] = useState<OverviewBooking[]>([]);
   const [members, setMembers] = useState(INITIAL_MEMBERS);
-  const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [view, setView] = useState<ViewId>(initialView);
   const [guestBookingEnabled, setGuestBookingEnabled] = useState(true);
@@ -223,14 +222,6 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.tier.toLowerCase().includes(q),
-    );
-  }, [members, query]);
 
   const displayCourts = useMemo(() => {
     if (!apiEnabled()) return courts;
@@ -469,44 +460,7 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
 
           {view === "audit" && <BoldAuditOps />}
 
-          {view === "members" && (
-            <section className="space-y-stack-sm">
-              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                <h2 className="font-headline-lg-mobile text-headline-lg-mobile text-primary uppercase md:font-headline-lg md:text-headline-lg">
-                  {t("admin.memberMgmt")}
-                </h2>
-                <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4">
-                  <div className="relative min-w-0 flex-1 sm:flex-none">
-                    <input
-                      className="w-full border-b border-primary bg-transparent py-2 pr-4 pl-8 font-label-md text-label-md uppercase outline-none focus:border-primary-container focus:ring-0 sm:w-64"
-                      placeholder={t("admin.searchMembers")}
-                      type="text"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                    <span className="material-symbols-outlined absolute top-2 left-0 text-primary">search</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="border border-primary px-6 py-2 font-bold tracking-wider text-primary uppercase text-label-md transition-all hover:bg-primary hover:text-on-primary"
-                  >
-                    {t("admin.exportList")}
-                  </button>
-                </div>
-              </div>
-              {filtered.length === 0 ? (
-                <div className="flex flex-col items-center border border-dashed border-outline-variant px-4 py-12 text-center">
-                  <span className="material-symbols-outlined mb-3 text-outline">group_off</span>
-                  <p className="font-headline-sm text-headline-sm text-primary uppercase">{t("admin.noMembers")}</p>
-                  <p className="font-body-md text-body-md mt-2 max-w-sm text-on-surface-variant">
-                    {t("admin.noMembersHint")}
-                  </p>
-                </div>
-              ) : (
-                <MemberTable members={filtered} />
-              )}
-            </section>
-          )}
+          {view === "members" && <BoldMembersOps />}
 
           {view === "content" && <AdminCms />}
 
