@@ -45,7 +45,7 @@ export const SOCIAL_GAMES_LANDING_VIDEO_OPTIONS = [
   { src: VIDEOS.socialGamesLanding1080AudioRemoved, label: "1080p · audio stripped (copy) · 7.51 MB" },
   { src: VIDEOS.socialGamesLanding1080Crf28Noaudio, label: "1080p · CRF 28 · no audio · 5.79 MB" },
   { src: VIDEOS.socialGamesLanding1080Crf32Noaudio, label: "1080p · CRF 32 · no audio · 3.77 MB" },
-  { src: VIDEOS.socialGamesLanding720, label: "720p · no audio · 2.05 MB" },
+  { src: VIDEOS.socialGamesLanding720, label: "720p · audio · 2.05 MB" },
 ] as const;
 
 export type GalleryImage = {
