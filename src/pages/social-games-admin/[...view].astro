@@ -1,0 +1,30 @@
+---
+import "@/styles/global.css";
+import SocialGamesAdminApp from "@/components/react-islands/SocialGamesAdminApp";
+import { SG_ADMIN_NAV, type SgViewId } from "@/lib/admin-nav";
+import { withBase } from "@/lib/utils";
+
+export function getStaticPaths() {
+  return SG_ADMIN_NAV.map((item) => ({
+    params: { view: item.id === "dashboard" ? undefined : item.id },
+  }));
+}
+
+const raw = Astro.params.view;
+const view: SgViewId = !raw || raw === "dashboard" ? "dashboard" : (raw as SgViewId);
+---
+
+<!doctype html>
+<html class="light" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href={withBase("/favicon.svg")} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Social Games Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body class="min-h-dvh bg-zinc-50">
+    <SocialGamesAdminApp client:load view={view} />
+  </body>
+</html>

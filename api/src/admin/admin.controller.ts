@@ -7,23 +7,26 @@ import {
   Param,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { Audience, AudienceGuard, JwtAuthGuard, Roles } from "../auth/auth.guards";
 import { assertValidEmail, memberToPublic, type MemberRow } from "../auth/member-profile";
 import { RolesGuard } from "../auth/roles.guard";
+import { AuditService } from "../audit/audit.service";
 import { CourtsService } from "../courts/courts.service";
 import { DbService } from "../db/db.service";
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
 @Audience("staff")
-@Roles("staff")
+@Roles("admin")
 export class AdminController {
   constructor(
     private readonly db: DbService,
     private readonly courts: CourtsService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get("members")
@@ -137,6 +140,36 @@ export class AdminController {
   setMaintenance(@Param("id") id: string, @Body() body: { inMaintenance: boolean }) {
     const courtId = Number.parseInt(id, 10);
     return this.courts.setMaintenance(courtId, Boolean(body.inMaintenance));
+  }
+
+  @Patch("staff/:id/password")
+  async resetStaffPassword(
+    @Param("id") id: string,
+    @Body() body: { password: string },
+    @Req() req: import("express").Request & { user: import("../auth/jwt.strategy").JwtPayload },
+  ) {
+    const password = body.password ?? "";
+    if (password.length < 8) throw new BadRequestException("Password must be at least 8 characters");
+    const hash = await bcrypt.hash(password, 10);
+    const { rowCount } = await this.db.query(
+      `UPDATE staff SET password_hash = $2 WHERE id = $1`,
+      [id, hash],
+    );
+    if (rowCount === 0) throw new BadRequestException("Staff record not found");
+    await this.audit.log({
+      system: "bold",
+      actorId: req.user.sub,
+      actorLabel: `+${req.user.dialCode} ${req.user.phone}`,
+      action: "reset_password",
+      entityType: "staff",
+      entityId: id,
+    });
+    return { ok: true };
+  }
+
+  @Get("audit")
+  auditLog() {
+    return this.audit.list("bold");
   }
 
   /** Optional: accept base64/data URL images under 200KB — stored inline in CMS payload */

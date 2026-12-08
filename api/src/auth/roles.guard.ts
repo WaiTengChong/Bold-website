@@ -21,7 +21,9 @@ export class RolesGuard implements CanActivate {
     const ok = roles.some((r) => {
       if (r === "member") return user.aud === "member";
       if (r === "staff") return staffRole;
-      if (r === "admin") return user.aud === "staff" && user.role === "admin";
+      if (r === "admin") {
+        return (user.aud === "staff" && user.role === "admin") || user.aud === "sg_admin";
+      }
       return false;
     });
     if (!ok) throw new ForbiddenException("Insufficient permissions");

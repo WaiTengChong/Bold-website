@@ -8,6 +8,10 @@ export class HealthController {
   @Get()
   async check() {
     await this.db.query("SELECT 1");
-    return { status: "ok", database: "connected" };
+    const dbName =
+      process.env.DATABASE_URL?.match(/\/([^/?]+)(\?|$)/)?.[1] ??
+      process.env.POSTGRES_DB ??
+      "unknown";
+    return { status: "ok", database: "connected", dbName };
   }
 }

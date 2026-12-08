@@ -15,7 +15,7 @@ export class SettingsController {
   @Patch()
   @UseGuards(JwtAuthGuard, AudienceGuard, RolesGuard)
   @Audience("staff")
-  @Roles("staff")
+  @Roles("admin")
   patch(@Body() body: { guestBookingEnabled?: boolean }) {
     if (typeof body.guestBookingEnabled !== "boolean") {
       return this.settings.get();

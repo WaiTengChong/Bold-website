@@ -53,7 +53,9 @@ Run the stack on a host with a public URL (VPS, tunnel, etc.):
 
 Do **not** merge this PR for production GitHub Pages — the static site at `https://waitengchong.github.io/Bold-website/` stays on demo localStorage unless a coordinator wires preview env vars.
 
-## Seed admin (staff table)
+## Seed admins
+
+**BOLD `/console`** (staff table, `role=admin` only — non-admin staff cannot sign in)
 
 | Field | Value |
 |-------|--------|
@@ -62,7 +64,20 @@ Do **not** merge this PR for production GitHub Pages — the static site at `htt
 | Password | `admin1234` |
 | Login | `POST /api/v1/auth/staff/login` |
 
-Password is only in this README and the database hash — not in frontend source. Members use `POST /api/v1/auth/login`; staff use `/auth/staff/login`.
+**Social Games `/social-games-admin`**
+
+| Field | Value |
+|-------|--------|
+| Username | `sgadmin` |
+| Password | `admin1234` |
+| Login | `POST /api/v1/auth/social-games-admin/login` |
+
+Passwords are only in this README and the database hash — not in frontend source. Members use `POST /api/v1/auth/login`.
+
+### UAT vs prod databases (local)
+
+- UAT API (`docker compose` service `api` + `postgres`): database `bold` on port `5432`.
+- Prod simulation (`postgres-prod` only): database `bold_prod` on port `5433` — empty until you point a second API at it. Guest bookings from UAT never write here.
 
 ## Scripts
 

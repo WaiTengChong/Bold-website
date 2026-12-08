@@ -182,11 +182,21 @@ export async function resolveSiteContent(): Promise<SiteContent> {
   return fromApi ?? loadSiteContent();
 }
 
+export async function fetchSiteDraftFromApi(): Promise<SiteContent | null> {
+  if (!apiEnabled()) return null;
+  const raw = await staffApiFetch<SiteContent>("/content/site/draft");
+  return absolutizeSite(raw);
+}
+
 export async function saveSiteContentToApi(content: SiteContent): Promise<void> {
-  await staffApiFetch("/content/site", {
+  await staffApiFetch("/content/site/draft", {
     method: "PUT",
     body: JSON.stringify(relativizeForApi(content)),
   });
+}
+
+export async function publishSiteContentToApi(): Promise<void> {
+  await staffApiFetch("/content/site/publish", { method: "POST" });
 }
 
 export async function uploadCmsImage(file: File): Promise<string> {
