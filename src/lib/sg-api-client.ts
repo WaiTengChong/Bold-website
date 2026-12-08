@@ -54,3 +54,52 @@ export async function sgAdminLogin(username: string, password: string) {
 export function isSgAdminLoggedIn(): boolean {
   return Boolean(getSgAdminToken());
 }
+
+export type SgGuestOrder = {
+  id: string;
+  date: string;
+  time: string;
+  partySize: number;
+  bookingStatus: string;
+  bookingStatusLabelZh: string;
+  remainingSeats?: number;
+  createdAt?: string;
+};
+
+export async function sgCreatePendingBooking(body: {
+  sessionId: string;
+  guestName: string;
+  dialCode: string;
+  phone: string;
+  partySize: number;
+}): Promise<{ ok: true; booking: { id: string } } | { ok: false; error: string }> {
+  if (!apiEnabled()) return { ok: false, error: "API not configured" };
+  try {
+    const res = await fetch(`${apiBaseUrl()}/social-games/bookings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
+      const msg = payload?.message;
+      const text = Array.isArray(msg) ? msg[0] : typeof msg === "string" ? msg : res.statusText;
+      return { ok: false, error: text || "Request failed" };
+    }
+    const booking = (await res.json()) as { id: string };
+    return { ok: true, booking };
+  } catch {
+    return { ok: false, error: "Network error" };
+  }
+}
+
+export async function sgLookupOrders(query: { id?: string; phone?: string }): Promise<SgGuestOrder[] | null> {
+  if (!apiEnabled()) return null;
+  const q = new URLSearchParams();
+  if (query.id?.trim()) q.set("id", query.id.trim());
+  if (query.phone?.trim()) q.set("phone", query.phone.trim());
+  if (![...q.keys()].length) return [];
+  const res = await fetch(`${apiBaseUrl()}/social-games/orders/lookup?${q}`);
+  if (!res.ok) return null;
+  return res.json() as Promise<SgGuestOrder[]>;
+}

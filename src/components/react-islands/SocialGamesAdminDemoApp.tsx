@@ -36,6 +36,7 @@ import {
   Td,
   Th,
 } from "@/components/ui/admin-primitives";
+import { SocialGamesDemoPaymentBoard } from "@/components/react-islands/SocialGamesDemoPaymentBoard";
 import { cn } from "@/lib/utils";
 
 const TITLES: Record<SgViewId, string> = {
@@ -129,7 +130,7 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
                   <Input type="date" value={searchQ.date} onChange={(e) => setSearchQ((s) => ({ ...s, date: e.target.value }))} />
                   <Input placeholder="ID" value={searchQ.id} onChange={(e) => setSearchQ((s) => ({ ...s, id: e.target.value }))} />
                 </div>
-                <div className="flex gap-2 px-4 pb-4">
+                <div className="flex flex-wrap gap-2 px-4 pb-4">
                   <Button
                     onClick={() => {
                       setBookings(sgDemoSearchBookings(searchQ));
@@ -142,37 +143,19 @@ export default function SocialGamesAdminDemoApp({ view }: { view: SgViewId }) {
                   </Button>
                 </div>
               </Card>
-              <Card>
-                <CardHeader title="Bookings" />
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>ID</Th>
-                      <Th>Date</Th>
-                      <Th>Guest</Th>
-                      <Th>Seats</Th>
-                      <Th>Status</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bookings.map((b) => (
-                      <tr key={b.id}>
-                        <Td>{b.id}</Td>
-                        <Td>
-                          {b.date} {b.time}
-                        </Td>
-                        <Td>
-                          {b.guestName} (+{b.dialCode} {b.phone})
-                        </Td>
-                        <Td>{b.partySize}</Td>
-                        <Td>
-                          <Badge>{b.bookingStatus}</Badge>
-                        </Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </Card>
+              <div className="sg-flow rounded-none border border-outline-variant/40 bg-surface p-1 md:p-2">
+                <header className="bold-page-header px-margin-mobile pt-stack-md md:px-6">
+                  <h1>Payment confirmation</h1>
+                  <p>Demo display for bank-transfer 確認收款 walkthrough</p>
+                </header>
+                <div className="px-margin-mobile pb-stack-md md:px-6">
+                  <SocialGamesDemoPaymentBoard
+                    bookings={bookings}
+                    onChange={() => setBookings(sgDemoBookingsToday())}
+                    onMessage={setMsg}
+                  />
+                </div>
+              </div>
             </div>
           ) : null}
 

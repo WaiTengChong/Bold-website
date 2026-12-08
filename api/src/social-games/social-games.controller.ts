@@ -46,7 +46,13 @@ export class SocialGamesPublicController {
       partySize: number;
     },
   ) {
-    return this.sg.guestCreate({ ...body, markPaid: true });
+    return this.sg.guestCreate({ ...body, markPaid: false });
+  }
+
+  @Public()
+  @Get("orders/lookup")
+  lookupOrder(@Query("id") id?: string, @Query("phone") phone?: string) {
+    return this.sg.guestLookup({ id, phone });
   }
 }
 
@@ -87,6 +93,11 @@ export class SocialGamesAdminController {
   @Post("bookings")
   create(@Req() req: Request & { user: JwtPayload }, @Body() body: Parameters<SocialGamesService["adminCreate"]>[1]) {
     return this.sg.adminCreate(this.actor(req), body);
+  }
+
+  @Post("bookings/:id/confirm-payment")
+  confirmPayment(@Req() req: Request & { user: JwtPayload }, @Param("id") id: string) {
+    return this.sg.confirmPayment(this.actor(req), id);
   }
 
   @Patch("bookings/:id")
