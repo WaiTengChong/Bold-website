@@ -1,6 +1,6 @@
 ---
 import "@/styles/global.css";
-import BoldConsoleApp from "@/components/react-islands/BoldConsoleApp";
+import AdminDashboard from "@/components/react-islands/AdminDashboard";
 import { ADMIN_NAV_ITEMS, type ViewId } from "@/lib/admin-nav";
 import { withBase } from "@/lib/utils";
 
@@ -36,6 +36,6 @@ const title = view[0].toUpperCase() + view.slice(1);
     <title>BOLD PICKLEBALL | {title}</title>
   </head>
   <body class="h-dvh max-w-full overflow-hidden bg-surface text-on-surface">
-    <BoldConsoleApp client:load view={view} />
+    <AdminDashboard client:load view={view} />
   </body>
 </html>

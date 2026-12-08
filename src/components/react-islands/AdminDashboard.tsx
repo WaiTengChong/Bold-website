@@ -8,6 +8,7 @@ import { useLocale } from "@/lib/use-locale";
 import { withBase } from "@/lib/utils";
 import AdminSidebar from "./AdminSidebar";
 import AdminCms from "./AdminCms";
+import { BoldAuditOps, BoldBookingsOps, BoldSlotsOps } from "./BoldAdminOps";
 import LanguageToggle from "./LanguageToggle";
 
 type Court = {
@@ -103,9 +104,12 @@ function greetingDate() {
 const navKeys: Record<ViewId, MessageKey> = {
   dashboard: "admin.nav.dashboard",
   schedule: "admin.nav.schedule",
+  bookings: "admin.nav.bookings",
+  slots: "admin.nav.slots",
   members: "admin.nav.members",
   content: "admin.nav.content",
   inventory: "admin.nav.inventory",
+  audit: "admin.nav.audit",
   settings: "admin.nav.settings",
 };
 
@@ -134,6 +138,8 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
     role: "staff" as "staff" | "admin",
   });
   const [staffMsg, setStaffMsg] = useState<string | null>(null);
+  const [opsMsg, setOpsMsg] = useState<string | null>(null);
+  const [resetPwd, setResetPwd] = useState({ id: "", password: "" });
 
   useEffect(() => {
     void (async () => {
@@ -364,6 +370,9 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
         </header>
 
         <div className="mx-auto max-w-container-max space-y-stack-md px-margin-mobile py-stack-md md:px-margin-desktop">
+          {opsMsg ? (
+            <p className="border border-error/40 bg-error-container px-4 py-2 font-body-sm text-on-error-container">{opsMsg}</p>
+          ) : null}
           {view === "dashboard" && (
             <>
               <div>
@@ -453,6 +462,12 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
               {apiEnabled() && <ScheduleBookingsTable bookings={bookingsOverview} />}
             </>
           )}
+
+          {view === "bookings" && <BoldBookingsOps onMsg={setOpsMsg} />}
+
+          {view === "slots" && <BoldSlotsOps onMsg={setOpsMsg} />}
+
+          {view === "audit" && <BoldAuditOps />}
 
           {view === "members" && (
             <section className="space-y-stack-sm">
@@ -673,6 +688,58 @@ export default function AdminDashboard({ view: initialView = "dashboard" }: { vi
                       <p className="font-body-sm text-primary">{t("admin.staff.create")} ✓</p>
                     )}
                   </form>
+                </div>
+              )}
+              {isAdmin() && apiEnabled() && (
+                <div className="mt-stack-md space-y-4 border border-outline-variant bg-surface-container-lowest p-stack-md">
+                  <h3 className="font-label-md text-label-md uppercase text-primary">Reset admin password</h3>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="auth-field">
+                      <label className="auth-label">Admin account</label>
+                      <select
+                        className="auth-input auth-select"
+                        value={resetPwd.id}
+                        onChange={(e) => setResetPwd((r) => ({ ...r, id: e.target.value }))}
+                      >
+                        <option value="">Select…</option>
+                        {staffList
+                          .filter((s) => s.role === "admin")
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              +{s.dialCode} {s.phone}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <div className="auth-field">
+                      <input
+                        type="password"
+                        className="auth-input"
+                        placeholder={t("auth.password")}
+                        value={resetPwd.password}
+                        onChange={(e) => setResetPwd((r) => ({ ...r, password: e.target.value }))}
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <button
+                        type="button"
+                        className="auth-submit"
+                        onClick={async () => {
+                          try {
+                            await staffApiFetch(`/admin/staff/${resetPwd.id}/password`, {
+                              method: "PATCH",
+                              body: JSON.stringify({ password: resetPwd.password }),
+                            });
+                            setOpsMsg("Password updated");
+                          } catch (e) {
+                            setOpsMsg(e instanceof Error ? e.message : "Update failed");
+                          }
+                        }}
+                      >
+                        Set password
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </section>
