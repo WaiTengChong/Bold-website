@@ -29,6 +29,8 @@ export type SgDemoAudit = { actorLabel: string; action: string; createdAt: strin
 
 const DEMO_TODAY = "2026-12-08";
 
+const OCCUPIES_SEAT = new Set(["paid", "checked_in"]);
+
 let bookings: SgDemoBooking[] = [
   {
     id: "SG-2401",
@@ -64,6 +66,61 @@ let bookings: SgDemoBooking[] = [
     sessionId: "2026-12-08-19",
   },
   {
+    id: "SG-2404",
+    date: DEMO_TODAY,
+    time: "10:00",
+    guestName: "陳美玲",
+    dialCode: "853",
+    phone: "66551234",
+    partySize: 3,
+    bookingStatus: "pending_payment",
+    sessionId: "2026-12-08-10",
+  },
+  {
+    id: "SG-2405",
+    date: DEMO_TODAY,
+    time: "14:00",
+    guestName: "王志強",
+    dialCode: "852",
+    phone: "98765432",
+    partySize: 2,
+    bookingStatus: "pending_payment",
+    sessionId: "2026-12-08-14",
+  },
+  {
+    id: "SG-2406",
+    date: DEMO_TODAY,
+    time: "14:00",
+    guestName: "李曉彤",
+    dialCode: "853",
+    phone: "66887766",
+    partySize: 1,
+    bookingStatus: "pending_payment",
+    sessionId: "2026-12-08-14",
+  },
+  {
+    id: "SG-2407",
+    date: DEMO_TODAY,
+    time: "19:00",
+    guestName: "張敏",
+    dialCode: "852",
+    phone: "61237890",
+    partySize: 5,
+    bookingStatus: "pending_payment",
+    sessionId: "2026-12-08-19",
+  },
+  {
+    id: "SG-2408",
+    date: DEMO_TODAY,
+    time: "10:00",
+    guestName: "劉家俊",
+    dialCode: "853",
+    phone: "64443322",
+    partySize: 7,
+    bookingStatus: "pending_payment",
+    sessionId: "2026-12-08-10",
+  },
+  {
     id: "SG-2390",
     date: "2026-12-13",
     time: "10:00",
@@ -88,9 +145,9 @@ let bookings: SgDemoBooking[] = [
 ];
 
 let sessions: SgDemoSession[] = [
-  { id: "2026-12-08-10", date: DEMO_TODAY, time: "10:00", capacity: 8, booked: 3, closed: false },
-  { id: "2026-12-08-14", date: DEMO_TODAY, time: "14:00", capacity: 8, booked: 5, closed: false },
-  { id: "2026-12-08-19", date: DEMO_TODAY, time: "19:00", capacity: 10, booked: 2, closed: false },
+  { id: "2026-12-08-10", date: DEMO_TODAY, time: "10:00", capacity: 8, booked: 2, closed: false },
+  { id: "2026-12-08-14", date: DEMO_TODAY, time: "14:00", capacity: 8, booked: 4, closed: false },
+  { id: "2026-12-08-19", date: DEMO_TODAY, time: "19:00", capacity: 10, booked: 0, closed: false },
   { id: "2026-12-13-10", date: "2026-12-13", time: "10:00", capacity: 8, booked: 3, closed: false },
   { id: "2026-12-14-15", date: "2026-12-14", time: "15:00", capacity: 8, booked: 0, closed: true },
 ];
@@ -99,6 +156,11 @@ const guests: SgDemoGuest[] = [
   { displayName: "Alex Chan", dialCode: "853", phone: "66112233" },
   { displayName: "Jordan Ho", dialCode: "852", phone: "91234567" },
   { displayName: "Sam Lau", dialCode: "853", phone: "66889900" },
+  { displayName: "陳美玲", dialCode: "853", phone: "66551234" },
+  { displayName: "王志強", dialCode: "852", phone: "98765432" },
+  { displayName: "李曉彤", dialCode: "853", phone: "66887766" },
+  { displayName: "張敏", dialCode: "852", phone: "61237890" },
+  { displayName: "劉家俊", dialCode: "853", phone: "64443322" },
   { displayName: "Casey Wong", dialCode: "852", phone: "61112222" },
   { displayName: "Morgan Lee", dialCode: "853", phone: "65554433" },
 ];
@@ -114,6 +176,35 @@ let audit: SgDemoAudit[] = [
   { actorLabel: "sgadmin", action: "session.close 2026-12-14-15", createdAt: "2026-12-06T16:02:00.000Z" },
   { actorLabel: "sgadmin", action: "booking.status SG-2402 → checked_in", createdAt: "2026-12-08T06:30:00.000Z" },
 ];
+
+function syncSessionBookedCounts() {
+  sessions = sessions.map((s) => ({ ...s, booked: sgDemoOccupancy(s.id).booked }));
+}
+
+export function sgDemoOccupancy(sessionId: string): { capacity: number; booked: number; remaining: number } {
+  const sess = sessions.find((s) => s.id === sessionId);
+  const capacity = sess?.capacity ?? 8;
+  const booked = bookings
+    .filter((b) => b.sessionId === sessionId && OCCUPIES_SEAT.has(b.bookingStatus))
+    .reduce((n, b) => n + b.partySize, 0);
+  return { capacity, booked, remaining: Math.max(0, capacity - booked) };
+}
+
+export function sgDemoConfirmPayment(id: string): { ok: true } | { ok: false; error: string } {
+  const row = bookings.find((b) => b.id === id);
+  if (!row) return { ok: false, error: "Booking not found" };
+  if (row.bookingStatus !== "pending_payment") return { ok: false, error: "Only pending payment" };
+  const { remaining } = sgDemoOccupancy(row.sessionId);
+  if (row.partySize > remaining) return { ok: false, error: "位置不足" };
+  bookings = bookings.map((b) => (b.id === id ? { ...b, bookingStatus: "paid" } : b));
+  syncSessionBookedCounts();
+  audit = [{ actorLabel: "sgadmin", action: `confirm_payment ${id}`, createdAt: new Date().toISOString() }, ...audit];
+  return { ok: true };
+}
+
+export function sgDemoPendingBookingsToday(): SgDemoBooking[] {
+  return bookings.filter((b) => b.date === DEMO_TODAY && b.bookingStatus === "pending_payment");
+}
 
 export function sgDemoDashboard(): SgDemoDashboard {
   const today = bookings.filter((b) => b.date === DEMO_TODAY).length;
@@ -188,6 +279,8 @@ export function sgDemoAudit(): SgDemoAudit[] {
 }
 
 if (import.meta.env.DEV) {
+  syncSessionBookedCounts();
   if (sgDemoDashboard().todayBookings < 1) throw new Error("sg-admin-demo-data self-check failed");
   if (sgDemoBookingsToday().length !== sgDemoDashboard().todayBookings) throw new Error("sg-admin-demo-data today mismatch");
+  if (sgDemoPendingBookingsToday().length < 4) throw new Error("sg-admin-demo-data pending samples missing");
 }
