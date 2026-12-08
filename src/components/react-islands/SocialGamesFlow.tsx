@@ -5,6 +5,9 @@ import { SOCIAL_GAMES_DEFAULT_DIAL_CODE, SOCIAL_GAMES_PHONE_DIAL_CODES } from "@
 import { SOCIAL_GAMES_GALLERY, SOCIAL_GAMES_LANDING_VIDEO_OPTIONS, VIDEOS } from "@/lib/photos";
 import { apiBaseUrl, apiEnabled } from "@/lib/api-client";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
+import { findSgBank, SG_BANK_OPTIONS, type SgBankId } from "@/lib/social-games-bank-transfer";
+import { sgCreatePendingBooking, sgLookupOrders, type SgGuestOrder } from "@/lib/sg-api-client";
+import { withBase } from "@/lib/utils";
 import {
   findDemoSlot,
   SOCIAL_GAMES_DEMO_BOOKED_SEATS,
@@ -15,7 +18,16 @@ import {
 } from "@/lib/social-games-demo-slots";
 import { useLocale } from "@/lib/use-locale";
 
-type View = "landing" | "form" | "payment" | "success";
+type View = "landing" | "form" | "payment" | "success" | "lookup";
+
+type ApiSessionRow = {
+  id: string;
+  date: string;
+  time: string;
+  capacity: number;
+  booked: number;
+  closed: boolean;
+};
 type FormStep = 1 | 2;
 
 const PLACEHOLDER_VENUE_KEY = "socialGames.placeholder.venue" as const;
@@ -196,7 +208,15 @@ function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string })
   );
 }
 
-function LandingView({ onBook }: { onBook: () => void }) {
+function LandingView({
+  onBook,
+  onLookup,
+  lookupLabel,
+}: {
+  onBook: () => void;
+  onLookup: () => void;
+  lookupLabel: string;
+}) {
   const [soundMuted, setSoundMuted] = useState(true);
   const [landingVideoSrc, setLandingVideoSrc] = useState<string>(VIDEOS.socialGamesLanding);
 
@@ -243,6 +263,13 @@ function LandingView({ onBook }: { onBook: () => void }) {
         >
           <span>Book Social Games</span>
           <span className="ml-2 inline-block font-bold text-[30px] leading-none md:text-[36px]">→</span>
+        </button>
+        <button
+          type="button"
+          onClick={onLookup}
+          className="sg-font-body mt-4 text-sm font-light text-white/90 underline decoration-white/50 underline-offset-4 hover:text-white"
+        >
+          {lookupLabel}
         </button>
       </div>
     </section>
@@ -344,10 +371,12 @@ function VenueBlock({
 function SeatMap({
   bookedCount,
   selectedOpenCount,
+  maxSelectable,
   t,
 }: {
   bookedCount: number;
   selectedOpenCount: number;
+  maxSelectable: number;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
 }) {
   const seats = useMemo(() => {
@@ -398,7 +427,7 @@ function SeatMap({
         ))}
       </div>
       <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>
-        {t("socialGames.form.headcountMax", { max: REMAINING_OPEN })}
+        {t("socialGames.form.headcountMax", { max: maxSelectable })}
       </p>
     </div>
   );
@@ -412,20 +441,72 @@ export default function SocialGamesFlow() {
   const [headcount, setHeadcount] = useState(1);
   const [dialCode, setDialCode] = useState(SOCIAL_GAMES_DEFAULT_DIAL_CODE);
   const [phone, setPhone] = useState("");
+  const [apiSessions, setApiSessions] = useState<ApiSessionRow[] | null>(null);
+  const [selectedBankId, setSelectedBankId] = useState<SgBankId | null>(null);
+  const [bankDetailsOpen, setBankDetailsOpen] = useState(false);
+  const [transferReminderOpen, setTransferReminderOpen] = useState(false);
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [lookupId, setLookupId] = useState("");
+  const [lookupPhone, setLookupPhone] = useState("");
+  const [lookupResults, setLookupResults] = useState<SgGuestOrder[] | null>(null);
+  const [lookupBusy, setLookupBusy] = useState(false);
 
-  const selectedSlot = findDemoSlot(selectedSlotId);
+  useEffect(() => {
+    if (!apiEnabled()) return;
+    void fetch(`${apiBaseUrl()}/social-games/sessions`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (Array.isArray(rows)) setApiSessions(rows as ApiSessionRow[]);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const sessionRows = useMemo(() => {
+    if (apiSessions?.length) {
+      return apiSessions
+        .filter((s) => !s.closed)
+        .map((s) => ({
+          id: s.id,
+          dateIso: s.date,
+          time24: s.time,
+          booked: s.booked,
+          capacity: s.capacity,
+        }));
+    }
+    return SOCIAL_GAMES_DEMO_SLOTS.map((s) => ({
+      ...s,
+      booked: SOCIAL_GAMES_DEMO_BOOKED_SEATS,
+      capacity: SOCIAL_GAMES_SESSION_CAPACITY,
+    }));
+  }, [apiSessions]);
+
+  const selectedSession = sessionRows.find((s) => s.id === selectedSlotId);
+  const selectedSlot = selectedSession
+    ? ({ id: selectedSession.id, dateIso: selectedSession.dateIso, time24: selectedSession.time24 } satisfies SocialGamesDemoSlot)
+    : findDemoSlot(selectedSlotId);
   const date = selectedSlot?.dateIso ?? "";
   const time = selectedSlot?.time24 ?? "";
+
+  const remainingForSlot = selectedSession
+    ? Math.max(0, selectedSession.capacity - selectedSession.booked)
+    : REMAINING_OPEN;
 
   const safeHeadcount = headcount >= 1 ? headcount : 0;
   const amountMop = socialGamesAmountMop(safeHeadcount);
   const headcountAtMin = headcount <= 1;
-  const headcountAtMax = headcount >= REMAINING_OPEN;
+  const headcountAtMax = headcount >= remainingForSlot;
 
   const canConfirmStep2 = useMemo(
-    () => step2Complete(headcount, phone, REMAINING_OPEN),
-    [headcount, phone],
+    () => step2Complete(headcount, phone, remainingForSlot),
+    [headcount, phone, remainingForSlot],
   );
+
+  useEffect(() => {
+    if (headcount > remainingForSlot && remainingForSlot >= 1) {
+      setHeadcount(remainingForSlot);
+    }
+  }, [remainingForSlot, headcount]);
 
   const amountLabel =
     locale === "zh" ? t("socialGames.payment.amountZh", { amount: amountMop }) : t("socialGames.payment.amountEn", { amount: amountMop });
@@ -438,10 +519,119 @@ export default function SocialGamesFlow() {
     setPhone("");
     setSelectedSlotId(null);
     setFormStep(1);
+    setSelectedBankId(null);
+    setBankDetailsOpen(false);
+    setTransferReminderOpen(false);
+    setOrderId(null);
+    setPaymentError(null);
   };
 
+  const selectedBank = findSgBank(selectedBankId);
+
+  async function finalizePendingOrder() {
+    setPaymentError(null);
+    if (!apiEnabled()) {
+      setPaymentError(t("socialGames.payment.apiRequired"));
+      return;
+    }
+    if (!selectedSlot || !phone.trim()) return;
+    const result = await sgCreatePendingBooking({
+      sessionId: selectedSlot.id,
+      guestName: `Guest ${stripPhone(phone)}`,
+      dialCode,
+      phone: stripPhone(phone),
+      partySize: safeHeadcount,
+    });
+    if (!result.ok) {
+      setPaymentError(t("socialGames.payment.submitError", { error: result.error }));
+      return;
+    }
+    setOrderId(result.booking.id);
+    setTransferReminderOpen(false);
+    setView("success");
+  }
+
   if (view === "landing") {
-    return <LandingView onBook={() => setView("form")} />;
+    return (
+      <LandingView
+        onBook={() => setView("form")}
+        onLookup={() => setView("lookup")}
+        lookupLabel={t("socialGames.landing.lookup")}
+      />
+    );
+  }
+
+  if (view === "lookup") {
+    return (
+      <div className={SG_FLOW_SHELL_NARROW}>
+        <header className="bold-page-header">
+          <h1>{t("socialGames.lookup.title")}</h1>
+          <p>{t("socialGames.lookup.subtitle")}</p>
+        </header>
+        <div className="space-y-4 border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
+          {!apiEnabled() ? (
+            <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.apiOff")}</p>
+          ) : (
+            <>
+              <Field label={t("socialGames.lookup.orderId")} htmlFor="sg-lookup-id">
+                <input id="sg-lookup-id" className={inputClass} value={lookupId} onChange={(e) => setLookupId(e.target.value)} />
+              </Field>
+              <Field label={t("socialGames.lookup.phone")} htmlFor="sg-lookup-phone">
+                <input
+                  id="sg-lookup-phone"
+                  type="tel"
+                  className={inputClass}
+                  value={lookupPhone}
+                  onChange={(e) => setLookupPhone(e.target.value)}
+                />
+              </Field>
+              <button
+                type="button"
+                disabled={lookupBusy || (!lookupId.trim() && !lookupPhone.trim())}
+                className={`w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
+                onClick={() => {
+                  void (async () => {
+                    setLookupBusy(true);
+                    const rows = await sgLookupOrders({ id: lookupId, phone: lookupPhone });
+                    setLookupResults(rows ?? []);
+                    setLookupBusy(false);
+                  })();
+                }}
+              >
+                {t("socialGames.lookup.search")}
+              </button>
+              {lookupResults ? (
+                lookupResults.length === 0 ? (
+                  <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.empty")}</p>
+                ) : (
+                  <ul className={`space-y-3 ${SG_BODY}`}>
+                    {lookupResults.map((o) => (
+                      <li key={o.id} className="border border-outline-variant/40 p-4">
+                        <p className="font-normal text-on-surface">{o.id}</p>
+                        <p className="text-on-surface-variant">
+                          {o.date} · {o.time} · {o.partySize} {locale === "zh" ? "人" : "ppl"}
+                        </p>
+                        <p className="text-primary">{locale === "zh" ? o.bookingStatusLabelZh : o.bookingStatus}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setLookupResults(null);
+              setView("landing");
+            }}
+            className={`w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface`}
+          >
+            {t("socialGames.lookup.back")}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (view === "success") {
@@ -454,10 +644,14 @@ export default function SocialGamesFlow() {
           amountLabel={amountLabel}
           date={sessionDate}
           time={sessionTime}
+          orderId={orderId}
           t={t}
           onDone={() => {
             resetBooking();
             setView("landing");
+          }}
+          onLookup={() => {
+            setView("lookup");
           }}
         />
       </div>
@@ -465,48 +659,111 @@ export default function SocialGamesFlow() {
   }
 
   if (view === "payment") {
+    const bankLines =
+      selectedBank && locale === "zh" ? selectedBank.accountLinesZh : selectedBank?.accountLinesEn ?? [];
     return (
       <div className={SG_FLOW_SHELL_NARROW}>
         <header className="bold-page-header">
           <h1>{t("socialGames.payment.title")}</h1>
           <p>{t("socialGames.payment.subtitle")}</p>
-          <p className="bold-demo-badge" role="status">
-            {t("socialGames.payment.demoBadge")}
-          </p>
+          {!apiEnabled() ? (
+            <p className="bold-demo-badge" role="status">
+              {t("socialGames.payment.demoBadge")}
+            </p>
+          ) : null}
         </header>
 
         <div className="space-y-4 border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile md:p-8">
           <dl className={`space-y-3 ${SG_BODY}`}>
             <Row label={t("socialGames.field.people")} value={String(safeHeadcount)} />
+            <Row label={t("socialGames.field.phone")} value={`+${dialCode} ${phone}`} />
             <Row label={t("socialGames.payment.rate")} value={t("socialGames.payment.rateValue")} />
             <Row label={t("socialGames.payment.total")} value={amountLabel} emphasize />
           </dl>
           <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.payment.noCharge")}</p>
+
+          <p className={SG_LABEL}>{t("socialGames.payment.selectBank")}</p>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {SG_BANK_OPTIONS.map((bank) => {
+              const selected = selectedBankId === bank.id;
+              const label = locale === "zh" ? bank.labelZh : bank.labelEn;
+              return (
+                <button
+                  key={bank.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedBankId(bank.id);
+                    setBankDetailsOpen(true);
+                  }}
+                  className={`flex flex-col items-center gap-2 border p-4 transition-colors ${
+                    selected ? "border-primary bg-primary-container/30 ring-2 ring-primary/40" : "border-outline-variant/50 bg-surface hover:border-outline-variant"
+                  }`}
+                >
+                  <img src={withBase(`/${bank.iconSrc}`)} alt="" className="size-16 object-contain md:size-20" />
+                  <span className={`text-center ${SG_BODY} text-on-surface`}>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {paymentError ? <p className={`${SG_BODY} text-[#8B1538]`}>{paymentError}</p> : null}
+
           <button
             type="button"
-            onClick={() => {
-              void (async () => {
-                if (apiEnabled() && selectedSlot && phone.trim()) {
-                  await fetch(`${apiBaseUrl()}/social-games/bookings`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      sessionId: selectedSlot.id,
-                      guestName: `Guest ${phone.trim()}`,
-                      dialCode,
-                      phone: phone.replace(/\s/g, ""),
-                      partySize: safeHeadcount,
-                    }),
-                  });
-                }
-                setView("success");
-              })();
-            }}
-            className={`mt-stack-md w-full min-w-0 ${SG_CTA}`}
+            disabled={!selectedBankId}
+            onClick={() => setTransferReminderOpen(true)}
+            className={`mt-stack-md w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
           >
-            {t("socialGames.payment.complete")}
+            {t("socialGames.payment.submitOrder")}
           </button>
         </div>
+
+        {bankDetailsOpen && selectedBank ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" role="presentation">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sg-bank-dialog-title"
+              className="w-full max-w-md border border-outline-variant/40 bg-surface p-margin-mobile shadow-lg md:p-8"
+            >
+              <h2 id="sg-bank-dialog-title" className="sg-font-heading font-display text-headline-md uppercase text-primary">
+                {t("socialGames.payment.bankDetailsTitle")}
+              </h2>
+              <p className={`mt-2 ${SG_BODY} text-on-surface`}>
+                {locale === "zh" ? selectedBank.labelZh : selectedBank.labelEn}
+              </p>
+              <ul className={`mt-4 list-disc space-y-2 pl-5 ${SG_BODY} text-on-surface-variant`}>
+                {bankLines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className={`mt-stack-md w-full min-w-0 ${SG_CTA}`}
+                onClick={() => {
+                  setBankDetailsOpen(false);
+                  setTransferReminderOpen(true);
+                }}
+              >
+                {t("socialGames.payment.confirmBank")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {transferReminderOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" role="presentation">
+            <div role="dialog" aria-modal="true" className="w-full max-w-md border border-outline-variant/40 bg-surface p-margin-mobile md:p-8">
+              <h2 className="sg-font-heading font-display text-headline-md uppercase text-primary">
+                {t("socialGames.payment.reminderTitle")}
+              </h2>
+              <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.payment.reminderBody")}</p>
+              <button type="button" className={`mt-stack-md w-full min-w-0 ${SG_CTA}`} onClick={() => void finalizePendingOrder()}>
+                {t("socialGames.payment.reminderAck")}
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -526,12 +783,12 @@ export default function SocialGamesFlow() {
           <div className="mt-stack-md min-w-0">
             <p className={`mb-4 ${SG_LABEL}`}>{t("socialGames.form.step1Hint")}</p>
             <div className="space-y-2" role="radiogroup" aria-label={t("socialGames.form.step1Hint")}>
-              {SOCIAL_GAMES_DEMO_SLOTS.map((slot) => {
+              {sessionRows.map((slot) => {
                 const selected = selectedSlotId === slot.id;
                 const dateLabel = formatSlotDate(slot, locale);
                 const timeLabel = formatSlotTime(slot.time24, locale);
-                const slotBooked = SOCIAL_GAMES_DEMO_BOOKED_SEATS;
-                const slotCapacity = SOCIAL_GAMES_SESSION_CAPACITY;
+                const slotBooked = slot.booked;
+                const slotCapacity = slot.capacity;
                 const occupancyVisible = formatSlotOccupancy(slotBooked, slotCapacity);
                 return (
                   <label
@@ -593,8 +850,9 @@ export default function SocialGamesFlow() {
             ) : null}
 
             <SeatMap
-              bookedCount={SOCIAL_GAMES_DEMO_BOOKED_SEATS}
+              bookedCount={selectedSession?.booked ?? SOCIAL_GAMES_DEMO_BOOKED_SEATS}
               selectedOpenCount={headcount}
+              maxSelectable={remainingForSlot}
               t={t}
             />
 
@@ -624,7 +882,7 @@ export default function SocialGamesFlow() {
                 <button
                   type="button"
                   disabled={headcountAtMax}
-                  onClick={() => setHeadcount((n) => Math.min(REMAINING_OPEN, n + 1))}
+                  onClick={() => setHeadcount((n) => Math.min(remainingForSlot, n + 1))}
                   className="flex w-14 shrink-0 items-center justify-center border-l border-outline-variant/60 text-on-surface transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
                   aria-label="+"
                 >
@@ -664,6 +922,7 @@ export default function SocialGamesFlow() {
             <p className={`${SG_BODY} text-on-surface-variant`}>
               {t("socialGames.form.ratePreview", { rate: SOCIAL_GAMES_RATE_MOP })}
             </p>
+            <p className={`${SG_BODY} text-on-surface-variant`}>{t("socialGames.form.phoneTransferHint")}</p>
 
             <div className="flex flex-col gap-3 sm:flex-row">
               <button
@@ -720,14 +979,18 @@ function SuccessPanel({
   amountLabel,
   date,
   time,
+  orderId,
   onDone,
+  onLookup,
 }: {
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
   headcount: number;
   amountLabel: string;
   date: string;
   time: string;
+  orderId: string | null;
   onDone: () => void;
+  onLookup: () => void;
 }) {
   return (
     <div className="border border-outline-variant/40 bg-surface-container-lowest p-margin-mobile text-center md:p-8">
@@ -737,18 +1000,26 @@ function SuccessPanel({
       <h2 className="sg-font-heading font-display text-headline-lg uppercase text-primary">{t("socialGames.success.title")}</h2>
       <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.success.message")}</p>
       <dl className={`mx-auto mt-stack-md max-w-md space-y-2 text-left ${SG_BODY}`}>
+        {orderId ? <Row label={t("socialGames.success.orderId")} value={orderId} emphasize /> : null}
         <Row label={t("socialGames.field.people")} value={String(headcount)} />
         <Row label={t("socialGames.field.date")} value={date} />
         <Row label={t("socialGames.field.time")} value={time} />
         <Row label={t("socialGames.payment.total")} value={amountLabel} emphasize />
       </dl>
-      <button
-        type="button"
-        onClick={onDone}
-        className={`mt-stack-lg w-full min-w-0 md:w-auto md:px-10 ${SG_CTA}`}
-      >
-        {t("socialGames.success.done")}
-      </button>
+      <div className="mt-stack-lg flex flex-col gap-3 sm:flex-row sm:justify-center">
+        {orderId ? (
+          <button
+            type="button"
+            onClick={onLookup}
+            className={`w-full min-w-0 border border-outline-variant/60 bg-surface px-6 py-4 font-display text-headline-sm uppercase tracking-widest text-on-surface sm:w-auto sm:px-10`}
+          >
+            {t("socialGames.success.lookupCta")}
+          </button>
+        ) : null}
+        <button type="button" onClick={onDone} className={`w-full min-w-0 sm:w-auto sm:px-10 ${SG_CTA}`}>
+          {t("socialGames.success.done")}
+        </button>
+      </div>
     </div>
   );
 }

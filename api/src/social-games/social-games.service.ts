@@ -13,6 +13,9 @@ import { DbService } from "../db/db.service";
 const BOOKING_STATUSES = ["pending_payment", "paid", "cancelled", "no_show", "checked_in"] as const;
 export type SgBookingStatus = (typeof BOOKING_STATUSES)[number];
 
+/** ponytail: pending_payment does not occupy seats until admin confirms transfer */
+const OCCUPIES_SEAT_STATUSES = ["paid", "checked_in"] as const;
+
 @Injectable()
 export class SocialGamesService {
   constructor(
@@ -116,9 +119,9 @@ export class SocialGamesService {
 
     const { rows } = await this.db.query<{ total: string }>(
       `SELECT COALESCE(SUM(party_size), 0)::text AS total FROM sg_bookings
-       WHERE session_id = $1 AND booking_status NOT IN ('cancelled')
+       WHERE session_id = $1 AND booking_status = ANY($3::text[])
        AND ($2::text IS NULL OR id <> $2)`,
-      [sessionId, excludeBookingId ?? null],
+      [sessionId, excludeBookingId ?? null, [...OCCUPIES_SEAT_STATUSES]],
     );
     const booked = Number(rows[0]?.total ?? 0);
     const capacity = sess[0].capacity;
@@ -137,12 +140,18 @@ export class SocialGamesService {
     if (!Number.isInteger(partySize) || partySize < 1) {
       throw new BadRequestException("Invalid party size");
     }
-    const { remaining } = await this.seatsForSession(body.sessionId);
-    if (partySize > remaining) throw new ConflictException("Not enough seats remaining");
-
-    const guestId = await this.upsertGuest(body.dialCode, body.phone, body.guestName);
-    const id = `sg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const phone = body.phone.trim();
+    if (!/^\d{6,15}$/.test(phone)) {
+      throw new BadRequestException("Valid phone number is required");
+    }
     const paid = Boolean(body.markPaid);
+    if (paid) {
+      const { remaining } = await this.seatsForSession(body.sessionId);
+      if (partySize > remaining) throw new ConflictException("Not enough seats remaining");
+    }
+
+    const guestId = await this.upsertGuest(body.dialCode, phone, body.guestName);
+    const id = `sg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     try {
       const { rows } = await this.db.query(
         `INSERT INTO sg_bookings (
@@ -156,7 +165,7 @@ export class SocialGamesService {
           guestId,
           body.guestName.trim(),
           body.dialCode.trim(),
-          body.phone.trim(),
+          phone,
           partySize,
           paid ? "paid" : "pending_payment",
           paid ? "paid" : "awaiting_payment",
@@ -193,6 +202,48 @@ export class SocialGamesService {
       entityId: String(result.id),
     });
     return result;
+  }
+
+  async confirmPayment(actor: { id: string; label: string }, id: string) {
+    const { rows } = await this.db.query(`SELECT * FROM sg_bookings WHERE id = $1`, [id]);
+    if (rows.length === 0) throw new NotFoundException();
+    const current = rows[0];
+    if (current.booking_status !== "pending_payment") {
+      throw new BadRequestException("Only pending payment orders can be confirmed");
+    }
+    const { remaining } = await this.seatsForSession(String(current.session_id));
+    const partySize = Number(current.party_size);
+    if (partySize > remaining) {
+      throw new ConflictException("位置不足");
+    }
+    const { rows: updated } = await this.db.query(
+      `UPDATE sg_bookings SET booking_status = 'paid', payment_status = 'paid' WHERE id = $1 RETURNING *`,
+      [id],
+    );
+    const session = await this.sessionRow(String(current.session_id));
+    const out = this.bookingPublic({
+      ...updated[0],
+      session_date: session.session_date,
+      session_time: session.session_time,
+      capacity: session.capacity,
+    });
+    await this.audit.log({
+      system: "social_games",
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: "confirm_payment",
+      entityType: "booking",
+      entityId: id,
+    });
+    return out;
+  }
+
+  async guestLookup(filters: { id?: string; phone?: string }) {
+    const id = filters.id?.trim();
+    const phone = filters.phone?.trim();
+    if (!id && !phone) throw new BadRequestException("Provide order id or phone");
+    const list = await this.searchBookings({ id, phone });
+    return list.map((b) => this.guestOrderPublic(b));
   }
 
   async adminUpdate(
@@ -252,8 +303,9 @@ export class SocialGamesService {
     const { rows } = await this.db.query(
       `SELECT s.*,
         (SELECT COALESCE(SUM(party_size), 0) FROM sg_bookings b
-         WHERE b.session_id = s.id AND b.booking_status NOT IN ('cancelled')) AS booked
+         WHERE b.session_id = s.id AND b.booking_status = ANY($1::text[])) AS booked
        FROM sg_sessions s ORDER BY session_date, session_time`,
+      [[...OCCUPIES_SEAT_STATUSES]],
     );
     return rows.map((r) => ({
       id: r.id,
@@ -421,6 +473,28 @@ export class SocialGamesService {
   private dateIso(d: Date | string): string {
     if (d instanceof Date) return d.toISOString().slice(0, 10);
     return String(d).slice(0, 10);
+  }
+
+  private guestOrderPublic(row: ReturnType<typeof this.bookingPublic>) {
+    return {
+      id: row.id,
+      date: row.date,
+      time: row.time,
+      partySize: row.partySize,
+      bookingStatus: row.bookingStatus,
+      bookingStatusLabelZh:
+        row.bookingStatus === "pending_payment"
+          ? "待付款"
+          : row.bookingStatus === "paid"
+            ? "已付款"
+            : row.bookingStatus === "cancelled"
+              ? "已取消"
+              : row.bookingStatus === "checked_in"
+                ? "已出席"
+                : row.bookingStatus === "no_show"
+                  ? "缺席"
+                  : String(row.bookingStatus),
+    };
   }
 
   private bookingPublic(row: Record<string, unknown>): {

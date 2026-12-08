@@ -168,6 +168,7 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
                       <Th>Guest</Th>
                       <Th>Seats</Th>
                       <Th>Status</Th>
+                      <Th />
                     </tr>
                   </thead>
                   <tbody>
@@ -182,7 +183,33 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
                         </Td>
                         <Td>{b.partySize}</Td>
                         <Td>
-                          <Badge>{b.bookingStatus}</Badge>
+                          <Badge>{b.bookingStatus === "pending_payment" ? "待付款" : b.bookingStatus}</Badge>
+                        </Td>
+                        <Td>
+                          {b.bookingStatus === "pending_payment" ? (
+                            <Button
+                              onClick={async () => {
+                                setMsg(null);
+                                try {
+                                  await sgAdminApiFetch(`/social-games/admin/bookings/${b.id}/confirm-payment`, {
+                                    method: "POST",
+                                  });
+                                  const hasFilter = Boolean(searchQ.phone || searchQ.name || searchQ.date || searchQ.id);
+                                  if (hasFilter) {
+                                    const q = new URLSearchParams(searchQ as Record<string, string>);
+                                    setBookings(await sgAdminApiFetch(`/social-games/admin/bookings/search?${q}`));
+                                  } else {
+                                    setBookings(await sgAdminApiFetch("/social-games/admin/bookings/today"));
+                                  }
+                                } catch (e) {
+                                  const text = e instanceof Error ? e.message : "Confirm failed";
+                                  setMsg(text.includes("位置不足") ? `${text} — 請聯絡客人` : text);
+                                }
+                              }}
+                            >
+                              確認收款
+                            </Button>
+                          ) : null}
                         </Td>
                       </tr>
                     ))}
