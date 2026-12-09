@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SG_ADMIN_NAV, sgAdminHref, type SgViewId } from "@/lib/admin-nav";
-import { apiEnabled } from "@/lib/api-client";
-import { isSgAdminLoggedIn, sgAdminApiFetch, clearSgAdminToken } from "@/lib/sg-api-client";
+import { isSgAdminLoggedIn, sgAdminApiFetch, clearSgAdminToken, sgApiEnabled } from "@/lib/sg-api-client";
 import {
   SG_BODY,
   SG_CTA,
@@ -70,7 +69,7 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
       window.location.replace(withBase("/social-games-admin/login"));
       return;
     }
-    if (!apiEnabled()) {
+    if (!sgApiEnabled()) {
       setReady(true);
       return;
     }
@@ -118,11 +117,11 @@ export default function SocialGamesAdminApp({ view }: { view: SgViewId }) {
     );
   }
 
-  if (!apiEnabled()) {
+  if (!sgApiEnabled()) {
     return (
       <SocialGamesAdminShell view={view}>
         <SgPanel>
-          <p className={SG_BODY}>Configure PUBLIC_API_BASE and docker compose for UAT.</p>
+          <p className={SG_BODY}>Configure PUBLIC_SG_API_BASE and docker compose for UAT.</p>
         </SgPanel>
       </SocialGamesAdminShell>
     );

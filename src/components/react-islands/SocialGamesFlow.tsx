@@ -3,7 +3,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Users, Volume2, VolumeX } from "lucide-react";
 import { SOCIAL_GAMES_DEFAULT_DIAL_CODE, SOCIAL_GAMES_PHONE_DIAL_CODES } from "@/lib/phone-codes";
 import { SOCIAL_GAMES_GALLERY, SOCIAL_GAMES_LANDING_VIDEO_OPTIONS, VIDEOS } from "@/lib/photos";
-import { apiBaseUrl, apiEnabled } from "@/lib/api-client";
+import { sgApiBaseUrl, sgApiEnabled } from "@/lib/sg-api-client";
 import { socialGamesAmountMop, SOCIAL_GAMES_RATE_MOP } from "@/lib/social-games-pricing";
 import { findSgBank, SG_BANK_OPTIONS, type SgBankId } from "@/lib/social-games-bank-transfer";
 import {
@@ -448,8 +448,8 @@ export default function SocialGamesFlow() {
   const [myBookingBusy, setMyBookingBusy] = useState(false);
 
   useEffect(() => {
-    if (!apiEnabled()) return;
-    void fetch(`${apiBaseUrl()}/social-games/sessions`)
+    if (!sgApiEnabled()) return;
+    void fetch(`${sgApiBaseUrl()}/social-games/sessions`)
       .then((r) => (r.ok ? r.json() : null))
       .then((rows) => {
         if (Array.isArray(rows)) setApiSessions(rows as ApiSessionRow[]);
@@ -532,7 +532,7 @@ export default function SocialGamesFlow() {
     setMyBookingBusy(true);
     setMyBookingNotFound(false);
     setMyBookingOrders(null);
-    if (apiEnabled()) {
+    if (sgApiEnabled()) {
       const rows = await sgLookupOrders({ phone: digits });
       if (!rows?.length) setMyBookingNotFound(true);
       else setMyBookingOrders(sgMyBookingOrdersForDisplay(rows.map(sgMyBookingRecordFromGuestOrder)));
@@ -548,7 +548,7 @@ export default function SocialGamesFlow() {
 
   async function finalizePendingOrder() {
     setPaymentError(null);
-    if (!apiEnabled()) {
+    if (!sgApiEnabled()) {
       setPaymentError(t("socialGames.payment.apiRequired"));
       return;
     }
@@ -652,7 +652,7 @@ export default function SocialGamesFlow() {
         <header className="bold-page-header">
           <h1>{t("socialGames.payment.title")}</h1>
           <p>{t("socialGames.payment.subtitle")}</p>
-          {!apiEnabled() ? (
+          {!sgApiEnabled() ? (
             <p className="bold-demo-badge" role="status">
               {t("socialGames.payment.demoBadge")}
             </p>
@@ -1004,7 +1004,7 @@ function MyBookingPage({
             onChange={(e) => onPhoneChange(e.target.value)}
           />
         </Field>
-        {!apiEnabled() ? (
+        {!sgApiEnabled() ? (
           <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>
             {t("socialGames.myBooking.demoHint", {
               success: SG_MY_BOOKING_DEMO_PHONE_SUCCESS,
@@ -1190,18 +1190,18 @@ function OrderLookupModal({
             onChange={(e) => onPhoneChange(e.target.value)}
           />
         </Field>
-        {!apiEnabled() ? (
+        {!sgApiEnabled() ? (
           <p className={`mt-3 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.apiOff")}</p>
         ) : null}
         <button
           type="button"
-          disabled={busy || !stripPhone(phone) || !apiEnabled()}
+          disabled={busy || !stripPhone(phone) || !sgApiEnabled()}
           className={`mt-4 w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-45 ${SG_CTA}`}
           onClick={onSearch}
         >
           {t("socialGames.lookup.search")}
         </button>
-        {apiEnabled() && results ? (
+        {sgApiEnabled() && results ? (
           results.length === 0 ? (
             <p className={`mt-4 ${SG_BODY} text-on-surface-variant`}>{t("socialGames.lookup.empty")}</p>
           ) : (

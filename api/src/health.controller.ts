@@ -12,6 +12,7 @@ export class HealthController {
       process.env.DATABASE_URL?.match(/\/([^/?]+)(\?|$)/)?.[1] ??
       process.env.POSTGRES_DB ??
       "unknown";
-    return { status: "ok", database: "connected", dbName };
+    const commitSha = process.env.COMMIT_SHA ?? process.env.GITHUB_SHA ?? "dev";
+    return { status: "ok", service: "bold", database: "connected", dbName, commitSha };
   }
 }
