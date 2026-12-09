@@ -1,6 +1,17 @@
-import { apiBaseUrl, apiEnabled, ApiError } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 
 const SG_TOKEN_KEY = "bold_sg_admin_api_token";
+
+export function sgApiEnabled(): boolean {
+  const base = import.meta.env.PUBLIC_SG_API_BASE;
+  return typeof base === "string" && base.trim().length > 0;
+}
+
+export function sgApiBaseUrl(): string {
+  return String(import.meta.env.PUBLIC_SG_API_BASE ?? "")
+    .trim()
+    .replace(/\/$/, "");
+}
 
 export function getSgAdminToken(): string | null {
   if (typeof localStorage === "undefined") return null;
@@ -20,7 +31,7 @@ export async function sgAdminApiFetch<T>(path: string, init?: RequestInit): Prom
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type") && init?.body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
+  const res = await fetch(`${sgApiBaseUrl()}${path}`, { ...init, headers });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null;
     const msg = body?.message;
@@ -32,9 +43,9 @@ export async function sgAdminApiFetch<T>(path: string, init?: RequestInit): Prom
 }
 
 export async function sgAdminLogin(username: string, password: string) {
-  if (!apiEnabled()) return { ok: false as const, error: "API not configured" };
+  if (!sgApiEnabled()) return { ok: false as const, error: "API not configured" };
   try {
-    const res = await fetch(`${apiBaseUrl()}/auth/social-games-admin/login`, {
+    const res = await fetch(`${sgApiBaseUrl()}/auth/social-games-admin/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
@@ -73,9 +84,9 @@ export async function sgCreatePendingBooking(body: {
   phone: string;
   partySize: number;
 }): Promise<{ ok: true; booking: { id: string } } | { ok: false; error: string }> {
-  if (!apiEnabled()) return { ok: false, error: "API not configured" };
+  if (!sgApiEnabled()) return { ok: false, error: "API not configured" };
   try {
-    const res = await fetch(`${apiBaseUrl()}/social-games/bookings`, {
+    const res = await fetch(`${sgApiBaseUrl()}/social-games/bookings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -94,12 +105,12 @@ export async function sgCreatePendingBooking(body: {
 }
 
 export async function sgLookupOrders(query: { id?: string; phone?: string }): Promise<SgGuestOrder[] | null> {
-  if (!apiEnabled()) return null;
+  if (!sgApiEnabled()) return null;
   const q = new URLSearchParams();
   if (query.id?.trim()) q.set("id", query.id.trim());
   if (query.phone?.trim()) q.set("phone", query.phone.trim());
   if (![...q.keys()].length) return [];
-  const res = await fetch(`${apiBaseUrl()}/social-games/orders/lookup?${q}`);
+  const res = await fetch(`${sgApiBaseUrl()}/social-games/orders/lookup?${q}`);
   if (!res.ok) return null;
   return res.json() as Promise<SgGuestOrder[]>;
 }

@@ -64,15 +64,9 @@ Do **not** merge this PR for production GitHub Pages — the static site at `htt
 | Password | `admin1234` |
 | Login | `POST /api/v1/auth/staff/login` |
 
-**Social Games `/social-games-admin`**
+Social Games admin and guest APIs live in [`sg-api/`](../sg-api/README.md) with `PUBLIC_SG_API_BASE`.
 
-| Field | Value |
-|-------|--------|
-| Username | `sgadmin` |
-| Password | `admin1234` |
-| Login | `POST /api/v1/auth/social-games-admin/login` |
-
-Passwords are only in this README and the database hash — not in frontend source. Members use `POST /api/v1/auth/login`.
+Passwords are only in READMEs and the database hash — not in frontend source. Members use `POST /api/v1/auth/login`.
 
 ### UAT vs prod databases (local)
 

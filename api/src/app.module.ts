@@ -8,8 +8,6 @@ import { CourtsModule } from "./courts/courts.module";
 import { DbModule } from "./db/db.module";
 import { HealthController } from "./health.controller";
 import { SettingsModule } from "./settings/settings.module";
-import { SocialGamesModule } from "./social-games/social-games.module";
-
 @Module({
   imports: [
     DbModule,
@@ -20,7 +18,6 @@ import { SocialGamesModule } from "./social-games/social-games.module";
     ContentModule,
     SettingsModule,
     AdminModule,
-    SocialGamesModule,
   ],
   controllers: [HealthController],
 })
