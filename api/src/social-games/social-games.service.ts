@@ -30,7 +30,7 @@ export class SocialGamesService {
       username: string;
       password_hash: string;
       display_name: string;
-    }>(`SELECT * FROM sg_admins WHERE username = $1`, [u]);
+    }>(`SELECT * FROM sg_admins WHERE LOWER(username) = LOWER($1)`, [u]);
     if (rows.length === 0) throw new UnauthorizedException("Invalid credentials");
     const ok = await bcrypt.compare(password, rows[0].password_hash);
     if (!ok) throw new UnauthorizedException("Invalid credentials");
