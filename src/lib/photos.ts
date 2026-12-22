@@ -30,8 +30,16 @@ export const SOCIAL_GAMES_GALLERY: GalleryImage[] = [
   },
 ];
 
+/** Published on GitHub Pages; ECS production loads this first to save origin bandwidth. */
+export const SOCIAL_GAMES_LANDING_VIDEO_GITHUB =
+  "https://waitengchong.github.io/Bold-website/videos/social-games-landing.mp4";
+
 export const VIDEOS = {
-  socialGamesLanding: withBase("/videos/social-games-landing.mp4"),
+  socialGamesLanding: import.meta.env.DEV
+    ? withBase("/videos/social-games-landing.mp4")
+    : SOCIAL_GAMES_LANDING_VIDEO_GITHUB,
+  /** Same asset on the deploy host — fallback when the GitHub URL fails in production builds. */
+  socialGamesLandingServer: withBase("/videos/social-games-landing.mp4"),
   socialGamesLandingPoster: withBase("/videos/social-games-landing-poster.jpg"),
   socialGamesLanding1080AudioRemoved: withBase("/videos/social-games-landing-1080-audio-removed.mp4"),
   socialGamesLanding1080Crf28Noaudio: withBase("/videos/social-games-landing-1080-crf28-noaudio.mp4"),
