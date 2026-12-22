@@ -160,7 +160,16 @@ function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string })
   const videoRef = useRef<HTMLVideoElement>(null);
   const mutedRef = useRef(muted);
   const [framePainted, setFramePainted] = useState(false);
+  const fallbackSrc =
+    !import.meta.env.DEV && src === VIDEOS.socialGamesLanding
+      ? VIDEOS.socialGamesLandingServer
+      : undefined;
+  const [playbackSrc, setPlaybackSrc] = useState(src);
   mutedRef.current = muted;
+
+  useEffect(() => {
+    setPlaybackSrc(src);
+  }, [src]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -173,7 +182,7 @@ function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string })
       cleanupPainted();
       cleanupAutoplay();
     };
-  }, [src]);
+  }, [playbackSrc]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -195,7 +204,7 @@ function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string })
       />
       <video
         ref={videoRef}
-        src={src}
+        src={playbackSrc}
         poster={VIDEOS.socialGamesLandingPoster}
         autoPlay
         loop
@@ -208,6 +217,9 @@ function LandingBackgroundVideo({ muted, src }: { muted: boolean; src: string })
         tabIndex={-1}
         className={`sg-landing-video absolute inset-0 h-full w-full transition-opacity duration-200 ${revealVideo ? "opacity-100" : "opacity-0"}`}
         onContextMenu={(e) => e.preventDefault()}
+        onError={() => {
+          if (fallbackSrc && playbackSrc !== fallbackSrc) setPlaybackSrc(fallbackSrc);
+        }}
       />
     </div>
   );
